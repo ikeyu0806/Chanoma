@@ -17,7 +17,7 @@ void main() {
       expect(_text(lines[i]), expected[i]);
     }
     final span = lines[0].firstWhere((s) => s.text == 'class');
-    expect(span.style?.color, MaColors.added);
+    expect(span.style?.color, MaColors.keyword);
   });
 
   test('null language gives plain spans', () {

@@ -2,14 +2,21 @@ import 'package:material_ui/material_ui.dart';
 
 import 'ma_colors.dart';
 
-const TextStyle _kw = TextStyle(color: MaColors.added, fontWeight: FontWeight.w500);
+const TextStyle _kw = TextStyle(
+  color: MaColors.keyword,
+  fontWeight: FontWeight.w500,
+);
 const TextStyle _type = TextStyle(color: MaColors.type);
-const TextStyle _title =
-    TextStyle(color: MaColors.text, fontWeight: FontWeight.w500);
+const TextStyle _title = TextStyle(
+  color: MaColors.text,
+  fontWeight: FontWeight.w500,
+);
 const TextStyle _string = TextStyle(color: MaColors.removed);
 const TextStyle _number = TextStyle(color: MaColors.number);
-const TextStyle _comment =
-    TextStyle(color: MaColors.textMuted, fontStyle: FontStyle.italic);
+const TextStyle _comment = TextStyle(
+  color: MaColors.textMuted,
+  fontStyle: FontStyle.italic,
+);
 const TextStyle _meta = TextStyle(color: MaColors.textSecondary);
 
 const Map<String, TextStyle> maSyntaxTheme = {

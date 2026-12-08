@@ -16,6 +16,7 @@ abstract final class MaColors {
   static const Color selection = Color(0xFFEFE8DC);
   static const Color selectionText = Color(0xFF5E5243);
   static const Color added = Color(0xFF4F6644);
+  static const Color keyword = Color(0xFF557A46);
   static const Color addedBg = Color(0xFFE8EEE3);
   static const Color removed = Color(0xFF8C7458);
   static const Color removedBg = Color(0xFFF2ECE4);
