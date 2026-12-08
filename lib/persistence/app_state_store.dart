@@ -4,6 +4,7 @@ import 'dart:io';
 import '../git/review_range.dart';
 import '../review/review_comment.dart';
 import '../review/stable_hash.dart';
+import '../theme/theme_controller.dart';
 
 class RepoState {
   const RepoState({
@@ -79,6 +80,18 @@ class AppStateStore {
 
   Future<void> saveShowAiNotes(bool value) =>
       _updateSettings('showAiNotes', value);
+
+  Future<MaThemeMode> loadThemeMode() async {
+    final json = await _readSettings();
+    final v = json['themeMode'];
+    for (final m in MaThemeMode.values) {
+      if (m.name == v) return m;
+    }
+    return MaThemeMode.auto;
+  }
+
+  Future<void> saveThemeMode(MaThemeMode mode) =>
+      _updateSettings('themeMode', mode.name);
 
   static const defaultCommentTemplates = [
     'テストを追加してください',

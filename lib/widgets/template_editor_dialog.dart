@@ -52,7 +52,7 @@ class _TemplateEditorDialogState extends State<_TemplateEditorDialog> {
           autofocus: true,
           minLines: 8,
           maxLines: 14,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 13,
             height: 1.6,
             color: MaColors.text,

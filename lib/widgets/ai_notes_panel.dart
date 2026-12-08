@@ -47,13 +47,13 @@ class _AiNotesPanelState extends State<AiNotesPanel> {
         children: [
           Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.smart_toy_outlined,
                 size: 14,
                 color: MaColors.accentText,
               ),
               const SizedBox(width: 6),
-              const Text(
+              Text(
                 'AIのメモ',
                 style: TextStyle(
                   fontSize: 12,
@@ -67,7 +67,7 @@ class _AiNotesPanelState extends State<AiNotesPanel> {
                   _timeLabel(newest),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11,
                     color: MaColors.textMuted,
                   ),
@@ -87,7 +87,7 @@ class _AiNotesPanelState extends State<AiNotesPanel> {
             ],
           ),
           const SizedBox(height: 6),
-          const Text(
+          Text(
             '依頼',
             style: TextStyle(fontSize: 11, color: MaColors.textMuted),
           ),
@@ -96,7 +96,7 @@ class _AiNotesPanelState extends State<AiNotesPanel> {
             newest.prompt,
             maxLines: _expanded ? null : 2,
             overflow: _expanded ? TextOverflow.visible : TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 12.5, color: MaColors.text),
+            style: TextStyle(fontSize: 12.5, color: MaColors.text),
           ),
           if (newest.explanation.isNotEmpty) ...[
             const SizedBox(height: 8),
@@ -106,7 +106,7 @@ class _AiNotesPanelState extends State<AiNotesPanel> {
               overflow: _expanded
                   ? TextOverflow.visible
                   : TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13,
                 height: 1.6,
                 color: MaColors.text,
@@ -130,7 +130,7 @@ class _AiNotesPanelState extends State<AiNotesPanel> {
             const SizedBox(height: 6),
             for (var i = 0; i < older.length; i++) ...[
               if (i > 0)
-                const Divider(
+                Divider(
                   height: 0.5,
                   thickness: 0.5,
                   color: MaColors.border,
@@ -161,21 +161,21 @@ class _OlderNote extends StatelessWidget {
         children: [
           Text(
             _timeLabel(note),
-            style: const TextStyle(fontSize: 11, color: MaColors.textMuted),
+            style: TextStyle(fontSize: 11, color: MaColors.textMuted),
           ),
           const SizedBox(height: 2),
           Text(
             _firstLines(note.prompt, 1),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 12, color: MaColors.text),
+            style: TextStyle(fontSize: 12, color: MaColors.text),
           ),
           if (note.explanation.isNotEmpty)
             Text(
               _firstLines(note.explanation, 2),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
                 color: MaColors.textSecondary,
               ),

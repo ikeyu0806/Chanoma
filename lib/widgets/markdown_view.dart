@@ -33,15 +33,15 @@ Map<String, MarkdownElementBuilder> maMarkdownBuilders() =>
     {'pre': _CodeBlockBuilder()};
 
 MarkdownStyleSheet maMarkdownStyleSheet() {
-  const body = TextStyle(fontSize: 15, height: 1.8, color: MaColors.text);
-  const heading = TextStyle(
+  final body = TextStyle(fontSize: 15, height: 1.8, color: MaColors.text);
+  final heading = TextStyle(
     fontWeight: FontWeight.w500,
     height: 1.5,
     color: MaColors.text,
   );
   const headingPadding = EdgeInsets.only(top: 16, bottom: 4);
   return MarkdownStyleSheet(
-    a: const TextStyle(
+    a: TextStyle(
       color: MaColors.accentText,
       decoration: TextDecoration.underline,
     ),
@@ -74,7 +74,7 @@ MarkdownStyleSheet maMarkdownStyleSheet() {
     blockquotePadding: const EdgeInsets.fromLTRB(16, 8, 12, 8),
     blockquoteDecoration: BoxDecoration(
       color: MaColors.accentSoft.withValues(alpha: 0.45),
-      border: const Border(
+      border: Border(
         left: BorderSide(color: MaColors.accent, width: 3),
       ),
     ),
@@ -83,7 +83,7 @@ MarkdownStyleSheet maMarkdownStyleSheet() {
       color: MaColors.codeBlock,
       borderRadius: BorderRadius.circular(12),
     ),
-    horizontalRuleDecoration: const BoxDecoration(
+    horizontalRuleDecoration: BoxDecoration(
       border: Border(top: BorderSide(color: MaColors.border)),
     ),
     blockSpacing: 12,
@@ -138,7 +138,7 @@ class _CodeBlockBuilder extends MarkdownElementBuilder {
               right: 0,
               child: Text(
                 lang,
-                style: const TextStyle(fontSize: 11, color: MaColors.textMuted),
+                style: TextStyle(fontSize: 11, color: MaColors.textMuted),
               ),
             ),
         ],

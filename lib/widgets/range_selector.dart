@@ -62,7 +62,7 @@ class _RangeSelectorState extends State<RangeSelector> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.history,
                         size: 14,
                         color: MaColors.textSecondary,
@@ -73,14 +73,14 @@ class _RangeSelectorState extends State<RangeSelector> {
                           range.label,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
                             color: MaColors.textSecondary,
                           ),
                         ),
                       ),
                       const SizedBox(width: 4),
-                      const Icon(
+                      Icon(
                         Icons.expand_more,
                         size: 14,
                         color: MaColors.textSecondary,
@@ -95,7 +95,7 @@ class _RangeSelectorState extends State<RangeSelector> {
                   child: Text(
                     c.rangeError!,
                     style:
-                        const TextStyle(fontSize: 11, color: MaColors.removed),
+                        TextStyle(fontSize: 11, color: MaColors.removed),
                   ),
                 ),
               if (commits.isNotEmpty) ...[
@@ -109,7 +109,7 @@ class _RangeSelectorState extends State<RangeSelector> {
                       children: [
                         Text(
                           '${commits.length}件のコミット',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 11,
                             color: MaColors.textMuted,
                           ),
@@ -140,7 +140,7 @@ class _RangeSelectorState extends State<RangeSelector> {
                               commit.subject,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 12,
                                 color: MaColors.text,
                               ),
@@ -149,7 +149,7 @@ class _RangeSelectorState extends State<RangeSelector> {
                           const SizedBox(width: 6),
                           Text(
                             commit.relativeDate,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 11,
                               color: MaColors.textMuted,
                             ),

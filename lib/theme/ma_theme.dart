@@ -14,11 +14,15 @@ TextStyle codeTextStyle({double fontSize = 13}) => TextStyle(
     );
 
 ThemeData buildMaTheme() {
-  final base = ThemeData(useMaterial3: true);
+  final dark = MaColors.palette.brightness == Brightness.dark;
+  final scheme = dark ? ColorScheme.dark : ColorScheme.light;
+  final brightness = dark ? Brightness.dark : Brightness.light;
+  final base = ThemeData(useMaterial3: true, brightness: brightness);
   return ThemeData(
     useMaterial3: true,
     scaffoldBackgroundColor: MaColors.background,
-    colorScheme: const ColorScheme.light(
+    brightness: brightness,
+    colorScheme: scheme(
       primary: MaColors.accentText,
       onPrimary: MaColors.surface,
       secondary: MaColors.accent,
@@ -28,7 +32,7 @@ ThemeData buildMaTheme() {
     ),
     dividerColor: MaColors.border,
     textSelectionTheme:
-        const TextSelectionThemeData(selectionColor: MaColors.accentSoft),
+        TextSelectionThemeData(selectionColor: MaColors.accentSoft),
     textTheme: base.textTheme.apply(
       bodyColor: MaColors.text,
       displayColor: MaColors.text,

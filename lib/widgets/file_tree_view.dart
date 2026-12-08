@@ -59,7 +59,7 @@ class FileTreeView extends StatelessWidget {
                                   size: 16,
                                   color: MaColors.textSecondary,
                                 )
-                              : const Icon(
+                              : Icon(
                                   Icons.description_outlined,
                                   size: 14,
                                   color: MaColors.textMuted,

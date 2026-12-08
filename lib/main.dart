@@ -3,9 +3,26 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 
 import 'app.dart';
+import 'persistence/app_state_store.dart';
+import 'theme/ma_colors.dart';
+import 'theme/theme_controller.dart';
 
-void main(List<String> args) {
-  runApp(MaApp(initialFolder: initialFolderFromArgs(args)));
+Future<void> main(List<String> args) async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final store = AppStateStore();
+  final controller = ThemeController(mode: await store.loadThemeMode());
+  MaColors.activate(controller.palette);
+  var savedMode = controller.mode;
+  controller.addListener(() {
+    if (controller.mode != savedMode) {
+      savedMode = controller.mode;
+      store.saveThemeMode(savedMode);
+    }
+  });
+  runApp(MaApp(
+    initialFolder: initialFolderFromArgs(args),
+    themeController: controller,
+  ));
 }
 
 /// Returns the first launch argument that names an existing directory.

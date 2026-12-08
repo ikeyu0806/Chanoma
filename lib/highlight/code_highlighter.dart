@@ -88,7 +88,7 @@ class CodeHighlighter {
     String code,
     String? language, {
     required TextStyle base,
-    Map<String, TextStyle> theme = maSyntaxTheme,
+    Map<String, TextStyle>? theme,
   }) {
     var normalized = code.replaceAll('\r\n', '\n');
     if (normalized.endsWith('\n')) {
@@ -105,7 +105,7 @@ class CodeHighlighter {
         language: language,
         ignoreIllegals: true,
       );
-      final renderer = _LineSpanRenderer(base, theme);
+      final renderer = _LineSpanRenderer(base, theme ?? maSyntaxTheme());
       result.render(renderer);
       return renderer.lines;
     } catch (_) {

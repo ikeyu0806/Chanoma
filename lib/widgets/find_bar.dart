@@ -67,14 +67,14 @@ class _FindBarState extends State<FindBar> {
           child: Container(
             height: 40,
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               border: Border(
                 bottom: BorderSide(color: MaColors.border, width: 0.5),
               ),
             ),
             child: Row(
               children: [
-                const Icon(Icons.search, size: 15, color: MaColors.textMuted),
+                Icon(Icons.search, size: 15, color: MaColors.textMuted),
                 const SizedBox(width: 8),
                 Expanded(
                   child: TextField(
@@ -82,8 +82,8 @@ class _FindBarState extends State<FindBar> {
                     focusNode: _focus,
                     autofocus: true,
                     onChanged: c.setQuery,
-                    style: const TextStyle(fontSize: 13, color: MaColors.text),
-                    decoration: const InputDecoration.collapsed(
+                    style: TextStyle(fontSize: 13, color: MaColors.text),
+                    decoration: InputDecoration.collapsed(
                       hintText: '検索',
                       hintStyle: TextStyle(
                         fontSize: 13,
@@ -94,7 +94,7 @@ class _FindBarState extends State<FindBar> {
                 ),
                 Text(
                   status,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11,
                     color: MaColors.textMuted,
                   ),

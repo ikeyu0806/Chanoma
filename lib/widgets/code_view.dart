@@ -6,7 +6,9 @@ import '../search/find_controller.dart';
 import '../search/find_scroll.dart';
 import '../search/highlight_spans.dart';
 import '../theme/ma_colors.dart';
+import '../theme/ma_palette.dart';
 import '../theme/ma_theme.dart';
+import '../theme/ma_theme_scope.dart';
 
 class CodeView extends StatefulWidget {
   const CodeView({
@@ -26,6 +28,7 @@ class CodeView extends StatefulWidget {
 
 class _CodeViewState extends State<CodeView> {
   late List<List<TextSpan>> _lines;
+  MaPalette _palette = MaColors.palette;
   final ScrollController _scroll = ScrollController();
   final GlobalKey _currentKey = GlobalKey();
   // line index -> (start, end, global match index)
@@ -43,6 +46,17 @@ class _CodeViewState extends State<CodeView> {
     _lastQuery = widget.find?.query ?? '';
     _lastIndex = widget.find?.currentIndex ?? 0;
     _recompute();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final palette = MaThemeScope.paletteOf(context);
+    if (!identical(palette, _palette)) {
+      _palette = palette;
+      _highlight();
+      _recompute();
+    }
   }
 
   @override

@@ -13,7 +13,9 @@ import '../search/find_controller.dart';
 import '../search/find_scroll.dart';
 import '../search/highlight_spans.dart';
 import '../theme/ma_colors.dart';
+import '../theme/ma_palette.dart';
 import '../theme/ma_theme.dart';
+import '../theme/ma_theme_scope.dart';
 import 'comment_widgets.dart';
 import 'empty_state.dart';
 
@@ -146,6 +148,7 @@ class _DiffViewState extends State<DiffView> {
   String _lastQuery = '';
   int _lastIndex = 0;
   bool _pendingScroll = false;
+  MaPalette _palette = MaColors.palette;
 
   @override
   void initState() {
@@ -154,6 +157,16 @@ class _DiffViewState extends State<DiffView> {
     widget.find?.addListener(_onFind);
     _lastQuery = widget.find?.query ?? '';
     _lastIndex = widget.find?.currentIndex ?? 0;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final palette = MaThemeScope.paletteOf(context);
+    if (!identical(palette, _palette)) {
+      _palette = palette;
+      _build();
+    }
   }
 
   @override
@@ -578,7 +591,7 @@ class _DiffViewState extends State<DiffView> {
         if (!seen.contains(e.key)) ...e.value,
     ];
     if (orphans.isNotEmpty) {
-      rows.add((_) => const SelectionContainer.disabled(
+      rows.add((_) => SelectionContainer.disabled(
             child: Padding(
               padding: EdgeInsets.fromLTRB(56, 16, 16, 4),
               child: Text(
@@ -655,7 +668,7 @@ class _DiffViewState extends State<DiffView> {
                 child: Center(
                   child: Text(
                     message,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
                       color: MaColors.textMuted,
                     ),
@@ -690,7 +703,7 @@ class _GapRow extends StatelessWidget {
             alignment: Alignment.center,
             child: Text(
               label,
-              style: const TextStyle(fontSize: 11, color: MaColors.textMuted),
+              style: TextStyle(fontSize: 11, color: MaColors.textMuted),
             ),
           ),
         ),
@@ -814,7 +827,7 @@ class _SplitCellState extends State<_SplitCell> {
         decoration: BoxDecoration(
           color: bg,
           border: widget.flagged
-              ? const Border(
+              ? Border(
                   left: BorderSide(color: MaColors.warning, width: 3),
                 )
               : null,
@@ -844,7 +857,7 @@ class _SplitCellState extends State<_SplitCell> {
                       SizedBox(
                         width: 20,
                         child: _hovered
-                            ? const Padding(
+                            ? Padding(
                                 padding: EdgeInsets.only(top: 4),
                                 child: Icon(
                                   Icons.add_comment_outlined,
@@ -939,7 +952,7 @@ class _DiffLineRowState extends State<_DiffLineRow> {
         decoration: BoxDecoration(
           color: bg,
           border: widget.flagged
-              ? const Border(
+              ? Border(
                   left: BorderSide(color: MaColors.warning, width: 3),
                 )
               : null,
@@ -976,7 +989,7 @@ class _DiffLineRowState extends State<_DiffLineRow> {
                       SizedBox(
                         width: 20,
                         child: _hovered
-                            ? const Padding(
+                            ? Padding(
                                 padding: EdgeInsets.only(top: 4),
                                 child: Icon(
                                   Icons.add_comment_outlined,

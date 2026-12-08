@@ -54,7 +54,7 @@ class _MarkdownDiffViewState extends State<MarkdownDiffView> {
       builder: (context, snapshot) {
         final blocks = snapshot.data;
         if (blocks == null) {
-          return const Center(
+          return Center(
             child: SizedBox(
               width: 20,
               height: 20,
@@ -116,7 +116,7 @@ class _MarkdownDiffViewState extends State<MarkdownDiffView> {
         return Container(
           margin: const EdgeInsets.symmetric(vertical: 3),
           padding: const EdgeInsets.fromLTRB(14, 6, 10, 6),
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             color: MaColors.addedBg,
             border: Border(left: BorderSide(color: MaColors.added, width: 3)),
           ),
@@ -128,7 +128,7 @@ class _MarkdownDiffViewState extends State<MarkdownDiffView> {
           child: Container(
             margin: const EdgeInsets.symmetric(vertical: 3),
             padding: const EdgeInsets.fromLTRB(14, 6, 10, 6),
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               color: MaColors.removedBg,
               border:
                   Border(left: BorderSide(color: MaColors.removed, width: 3)),
@@ -145,7 +145,7 @@ class _Legend extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const style = TextStyle(fontSize: 11, color: MaColors.textMuted);
+    final style = TextStyle(fontSize: 11, color: MaColors.textMuted);
     Widget swatch(Color c, Color border) => Container(
           width: 10,
           height: 10,
@@ -158,13 +158,13 @@ class _Legend extends StatelessWidget {
       children: [
         swatch(MaColors.addedBg, MaColors.added),
         const SizedBox(width: 4),
-        const Text('追加', style: style),
+        Text('追加', style: style),
         const SizedBox(width: 12),
         swatch(MaColors.removedBg, MaColors.removed),
         const SizedBox(width: 4),
-        const Text('削除', style: style),
+        Text('削除', style: style),
         const SizedBox(width: 16),
-        const Text('段落単位で比較しています', style: style),
+        Text('段落単位で比較しています', style: style),
       ],
     );
   }

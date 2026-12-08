@@ -5,6 +5,7 @@ import 'package:ma/git/review_range.dart';
 import 'package:ma/persistence/app_state_store.dart';
 import 'package:ma/review/review_comment.dart';
 import 'package:ma/review/stable_hash.dart';
+import 'package:ma/theme/theme_controller.dart';
 
 void main() {
   late Directory dir;
@@ -31,6 +32,16 @@ void main() {
     expect(await store.loadLastFolder(), '/tmp/x');
     await store.saveShowAiNotes(true);
     expect(await store.loadShowAiNotes(), isTrue);
+  });
+
+  test('theme mode defaults to auto and round-trips', () async {
+    expect(await store.loadThemeMode(), MaThemeMode.auto);
+    await store.saveLastFolder('/tmp/x');
+    await store.saveThemeMode(MaThemeMode.night);
+    expect(await store.loadThemeMode(), MaThemeMode.night);
+    expect(await store.loadLastFolder(), '/tmp/x');
+    await store.saveThemeMode(MaThemeMode.day);
+    expect(await store.loadThemeMode(), MaThemeMode.day);
   });
 
   test('repo state round-trip', () async {

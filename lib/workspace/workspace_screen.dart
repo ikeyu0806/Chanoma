@@ -26,6 +26,8 @@ import '../review/review_summary.dart';
 import '../review/risk_detector.dart';
 import '../review/workspace_watcher.dart';
 import '../search/find_controller.dart';
+import '../theme/ma_theme_scope.dart';
+import '../theme/theme_controller.dart';
 import '../tests/test_command.dart';
 import '../tests/test_runner.dart';
 import '../theme/ma_colors.dart';
@@ -384,7 +386,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     return SnackBar(
       content: Text(
         text,
-        style: const TextStyle(fontSize: 13, color: MaColors.surface),
+        style: TextStyle(fontSize: 13, color: MaColors.surface),
       ),
       behavior: SnackBarBehavior.floating,
       backgroundColor: MaColors.text,
@@ -404,8 +406,11 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final themeController = MaThemeScope.of(context);
     return CallbackShortcuts(
       bindings: {
+        const SingleActivator(LogicalKeyboardKey.keyL, meta: true, shift: true):
+            themeController.cycleMode,
         const SingleActivator(LogicalKeyboardKey.keyO, meta: true): _openFolder,
         const SingleActivator(LogicalKeyboardKey.keyT, meta: true): _timer.toggle,
         const SingleActivator(LogicalKeyboardKey.keyP, meta: true): _quickOpen,
@@ -466,7 +471,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       child: Row(
                         children: [
-                          const Text(
+                          Text(
                             'MA',
                             style: TextStyle(
                               fontSize: 13,
@@ -479,7 +484,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
                           if (root != null)
                             Text(
                               p.basename(root),
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 12,
                                 color: MaColors.textSecondary,
                               ),
@@ -540,6 +545,19 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
                             ),
                             const SizedBox(width: 12),
                           ],
+                          IconButton(
+                            iconSize: 18,
+                            icon: Icon(switch (themeController.mode) {
+                              MaThemeMode.auto =>
+                                Icons.brightness_auto_outlined,
+                              MaThemeMode.day => Icons.light_mode_outlined,
+                              MaThemeMode.night => Icons.dark_mode_outlined,
+                            }),
+                            tooltip:
+                                'テーマ: ${themeModeLabel(themeController.mode)}（クリックで切替）',
+                            onPressed: themeController.cycleMode,
+                          ),
+                          const SizedBox(width: 4),
                           TextButton.icon(
                             icon: const Icon(
                               Icons.folder_open_outlined,
@@ -702,7 +720,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
       );
     }
     if (c.isLoadingFile) {
-      return const Center(
+      return Center(
         child: SizedBox(
           width: 20,
           height: 20,
@@ -727,7 +745,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
             children: [
               Text(
                 c.relativePath(selected) ?? selected,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
                   color: MaColors.textSecondary,
                 ),
@@ -801,7 +819,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
                         selected,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
                           color: MaColors.textSecondary,
                         ),
@@ -810,7 +828,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
                     const SizedBox(width: 8),
                     Text(
                       '+${r.additionsOf(selected)}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
                         color: MaColors.added,
                       ),
@@ -818,7 +836,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
                     const SizedBox(width: 4),
                     Text(
                       '\u2212${r.deletionsOf(selected)}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
                         color: MaColors.removed,
                       ),

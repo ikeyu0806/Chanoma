@@ -76,14 +76,14 @@ class CommentCard extends StatelessWidget {
                     comment.body.replaceAll('\n', ' '),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 13,
                       color: MaColors.textMuted,
                     ),
                   )
                 : Text(
                     comment.body,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 13,
                       height: 1.6,
                       color: MaColors.selectionText,
@@ -198,7 +198,7 @@ class _CommentEditorState extends State<CommentEditor> {
   }
 
   Widget _templateChips() {
-    const style = TextStyle(fontSize: 11, color: MaColors.textSecondary);
+    final style = TextStyle(fontSize: 11, color: MaColors.textSecondary);
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Wrap(
@@ -210,7 +210,7 @@ class _CommentEditorState extends State<CommentEditor> {
           if (widget.onEditTemplates != null)
             _chip(
               onTap: widget.onEditTemplates!,
-              child: const Row(
+              child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(Icons.tune, size: 12, color: MaColors.textSecondary),
@@ -257,7 +257,7 @@ class _CommentEditorState extends State<CommentEditor> {
                 autofocus: true,
                 minLines: 2,
                 maxLines: 8,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
                   height: 1.6,
                   color: MaColors.text,

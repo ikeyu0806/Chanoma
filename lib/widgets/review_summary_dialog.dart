@@ -34,7 +34,7 @@ class _ReviewSummaryDialog extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(24, 12, 12, 0),
                 child: Row(
                   children: [
-                    const Expanded(
+                    Expanded(
                       child: Text(
                         'レビューまとめ',
                         style: TextStyle(
@@ -88,7 +88,7 @@ class _ReviewSummaryDialog extends StatelessWidget {
                           ..hideCurrentSnackBar()
                           ..showSnackBar(
                             SnackBar(
-                              content: const Text(
+                              content: Text(
                                 'まとめをコピーしました',
                                 style: TextStyle(
                                   fontSize: 13,

@@ -66,13 +66,13 @@ class ChangesListView extends StatelessWidget {
                     children: [
                       Text(
                         '${controller.reviewedCount} / ${controller.totalCount} 確認済み',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 11,
                           color: MaColors.type,
                         ),
                       ),
                       const Spacer(),
-                      const Text(
+                      Text(
                         'j / k で移動',
                         style: TextStyle(
                           fontSize: 11,
@@ -87,7 +87,7 @@ class ChangesListView extends StatelessWidget {
                       padding: const EdgeInsets.only(top: 2),
                       child: Row(
                         children: [
-                          const Icon(
+                          Icon(
                             Icons.warning_amber_rounded,
                             size: 12,
                             color: MaColors.warning,
@@ -95,7 +95,7 @@ class ChangesListView extends StatelessWidget {
                           const SizedBox(width: 4),
                           Text(
                             '要注意 ${controller.riskFileCount}件',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 11,
                               color: MaColors.warning,
                             ),
@@ -135,7 +135,7 @@ class ChangesListView extends StatelessWidget {
       padding: const EdgeInsets.only(top: 2),
       child: Text(
         line,
-        style: const TextStyle(fontSize: 11, color: MaColors.textMuted),
+        style: TextStyle(fontSize: 11, color: MaColors.textMuted),
       ),
     );
   }
@@ -147,7 +147,7 @@ class ChangesListView extends StatelessWidget {
         children: [
           Text(
             '生成ファイル ($count)',
-            style: const TextStyle(fontSize: 11, color: MaColors.textMuted),
+            style: TextStyle(fontSize: 11, color: MaColors.textMuted),
           ),
           const Spacer(),
           TextButton(
@@ -231,7 +231,7 @@ class ChangesListView extends StatelessWidget {
                         if (dir != '.' && dir.isNotEmpty)
                           TextSpan(
                             text: '  $dir',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 11,
                               color: MaColors.textMuted,
                             ),
@@ -276,7 +276,7 @@ class ChangesListView extends StatelessWidget {
                   const SizedBox(width: 4),
                   Text(
                     changeKindLabel(file.kind),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11,
                       color: MaColors.textMuted,
                     ),
@@ -286,14 +286,14 @@ class ChangesListView extends StatelessWidget {
                   const SizedBox(width: 4),
                   Text(
                     '+$adds',
-                    style: const TextStyle(fontSize: 11, color: MaColors.added),
+                    style: TextStyle(fontSize: 11, color: MaColors.added),
                   ),
                 ],
                 if (dels > 0) ...[
                   const SizedBox(width: 4),
                   Text(
                     '−$dels',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11,
                       color: MaColors.removed,
                     ),

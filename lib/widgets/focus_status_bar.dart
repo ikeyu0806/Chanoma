@@ -43,7 +43,7 @@ class FocusStatusBar extends StatelessWidget {
                     borderRadius: BorderRadius.circular(14),
                     side: running
                         ? BorderSide.none
-                        : const BorderSide(color: MaColors.border, width: 0.5),
+                        : BorderSide(color: MaColors.border, width: 0.5),
                   ),
                   clipBehavior: Clip.antiAlias,
                   child: InkWell(
@@ -115,14 +115,14 @@ class FocusStatusBar extends StatelessWidget {
                 const SizedBox(width: 8),
                 Text(
                   '今日 $count 回',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11,
                     color: MaColors.textMuted,
                   ),
                 ),
               ],
               const Spacer(),
-              const Text(
+              Text(
                 '読む → 指摘する → 整える',
                 style: TextStyle(fontSize: 11, color: MaColors.textMuted),
               ),

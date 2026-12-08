@@ -56,7 +56,7 @@ class _TestPanelState extends State<TestPanel> {
   Widget _statusIcon(TestRunStatus status) {
     switch (status) {
       case TestRunStatus.running:
-        return const SizedBox(
+        return SizedBox(
           width: 12,
           height: 12,
           child: CircularProgressIndicator(
@@ -65,20 +65,20 @@ class _TestPanelState extends State<TestPanel> {
           ),
         );
       case TestRunStatus.passed:
-        return const Icon(
+        return Icon(
           Icons.check_circle_outline,
           size: 15,
           color: MaColors.accent,
         );
       case TestRunStatus.failed:
-        return const Icon(
+        return Icon(
           Icons.error_outline,
           size: 15,
           color: MaColors.removed,
         );
       case TestRunStatus.stopped:
       case TestRunStatus.idle:
-        return const Icon(
+        return Icon(
           Icons.science_outlined,
           size: 15,
           color: MaColors.textMuted,
@@ -129,7 +129,7 @@ class _TestPanelState extends State<TestPanel> {
         final base = codeTextStyle(fontSize: 12).copyWith(height: 1.5);
         return Container(
           height: 240,
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             color: MaColors.codeBlock,
             border: Border(
               top: BorderSide(color: MaColors.border, width: 0.5),
@@ -156,7 +156,7 @@ class _TestPanelState extends State<TestPanel> {
                       const SizedBox(width: 10),
                       Text(
                         _elapsed(r),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 11,
                           color: MaColors.textMuted,
                         ),

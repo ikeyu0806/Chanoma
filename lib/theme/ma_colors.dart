@@ -1,29 +1,36 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'ma_palette.dart';
+
+/// Static access to the active palette, so call sites stay `MaColors.text`.
 abstract final class MaColors {
-  static const Color background = Color(0xFFE7E6E4);
-  static const Color surface = Color(0xFFFBFAF8);
-  static const Color codeBlock = Color(0xFFF3F1EC);
-  static const Color border = Color(0xFFD2D0CB);
-  static const Color track = Color(0xFFDAD8D3);
-  static const Color text = Color(0xFF232A22);
-  static const Color textSecondary = Color(0xFF524F49);
-  static const Color textMuted = Color(0xFF85827B);
-  static const Color lineNumber = Color(0xFFA29F98);
-  static const Color accent = Color(0xFF9AAA8C);
-  static const Color accentSoft = Color(0xFFDDE4D5);
-  static const Color accentText = Color(0xFF33462C);
-  static const Color selection = Color(0xFFEFE8DC);
-  static const Color selectionText = Color(0xFF4A4033);
-  static const Color added = Color(0xFF3D5534);
-  static const Color keyword = Color(0xFF3F6A31);
-  static const Color addedBg = Color(0xFFE8EEE3);
-  static const Color removed = Color(0xFF7A5F40);
-  static const Color removedBg = Color(0xFFF2ECE4);
-  static const Color warning = Color(0xFFA0642B);
-  static const Color warningBg = Color(0xFFF6EADB);
-  static const Color type = Color(0xFF535A68);
-  static const Color number = Color(0xFF5A6E4B);
-  static const Color searchHit = Color(0xFFE9DCB8);
-  static const Color searchCurrent = Color(0xFFD6BE8A);
+  static MaPalette _palette = MaPalette.day;
+  static MaPalette get palette => _palette;
+  static void activate(MaPalette p) => _palette = p;
+
+  static Color get background => _palette.background;
+  static Color get surface => _palette.surface;
+  static Color get codeBlock => _palette.codeBlock;
+  static Color get border => _palette.border;
+  static Color get track => _palette.track;
+  static Color get text => _palette.text;
+  static Color get textSecondary => _palette.textSecondary;
+  static Color get textMuted => _palette.textMuted;
+  static Color get lineNumber => _palette.lineNumber;
+  static Color get accent => _palette.accent;
+  static Color get accentSoft => _palette.accentSoft;
+  static Color get accentText => _palette.accentText;
+  static Color get selection => _palette.selection;
+  static Color get selectionText => _palette.selectionText;
+  static Color get added => _palette.added;
+  static Color get keyword => _palette.keyword;
+  static Color get addedBg => _palette.addedBg;
+  static Color get removed => _palette.removed;
+  static Color get removedBg => _palette.removedBg;
+  static Color get warning => _palette.warning;
+  static Color get warningBg => _palette.warningBg;
+  static Color get type => _palette.type;
+  static Color get number => _palette.number;
+  static Color get searchHit => _palette.searchHit;
+  static Color get searchCurrent => _palette.searchCurrent;
 }

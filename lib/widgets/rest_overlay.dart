@@ -24,25 +24,25 @@ class RestOverlay extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.spa_outlined, size: 28, color: MaColors.accent),
+              Icon(Icons.spa_outlined, size: 28, color: MaColors.accent),
               const SizedBox(height: 12),
               Text(
                 '${focusPhaseLabel(timer.phase)}の時間です',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w500,
                   color: MaColors.text,
                 ),
               ),
               const SizedBox(height: 6),
-              const Text(
+              Text(
                 '画面から目を離して、深呼吸しましょう',
                 style: TextStyle(fontSize: 13, color: MaColors.textSecondary),
               ),
               const SizedBox(height: 18),
               Text(
                 timer.remainingLabel,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 32,
                   fontWeight: FontWeight.w500,
                   color: MaColors.accentText,

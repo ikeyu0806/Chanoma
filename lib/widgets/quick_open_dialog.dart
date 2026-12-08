@@ -155,11 +155,11 @@ class _QuickOpenDialogState extends State<_QuickOpenDialog> {
                     child: TextField(
                       controller: _controller,
                       autofocus: true,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 14,
                         color: MaColors.text,
                       ),
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         hintText: 'ファイル名で検索',
                         hintStyle: TextStyle(
                           fontSize: 14,
@@ -187,7 +187,7 @@ class _QuickOpenDialogState extends State<_QuickOpenDialog> {
 
   Widget _buildBody() {
     if (_files == null) {
-      return const Padding(
+      return Padding(
         padding: EdgeInsets.all(20),
         child: SizedBox(
           width: 16,
@@ -200,7 +200,7 @@ class _QuickOpenDialogState extends State<_QuickOpenDialog> {
       );
     }
     if (_results.isEmpty) {
-      return const Padding(
+      return Padding(
         padding: EdgeInsets.all(20),
         child: Text(
           '一致するファイルがありません',
@@ -228,7 +228,7 @@ class _QuickOpenDialogState extends State<_QuickOpenDialog> {
                 children: [
                   Text(
                     p.posix.basename(path),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 13,
                       color: MaColors.text,
                     ),
@@ -239,7 +239,7 @@ class _QuickOpenDialogState extends State<_QuickOpenDialog> {
                       dir == '.' ? '' : dir,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11,
                         color: MaColors.textMuted,
                       ),
@@ -255,7 +255,7 @@ class _QuickOpenDialogState extends State<_QuickOpenDialog> {
                         color: MaColors.accentSoft,
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: const Text(
+                      child: Text(
                         '変更',
                         style: TextStyle(
                           fontSize: 10,
