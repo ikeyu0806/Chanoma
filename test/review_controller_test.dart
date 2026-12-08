@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ma/git/review_range.dart';
 import 'package:ma/review/review_controller.dart';
 import 'package:path/path.dart' as p;
 
@@ -89,5 +90,34 @@ void main() {
     expect(c.selectedPath, 'b.txt');
     c.selectNext();
     expect(c.selectedPath, 'b.txt');
+  });
+
+  test('setRange shows committed changes', () async {
+    git(dir, ['commit', '-q', '-am', 'second']);
+    write(dir, 'c.txt', 'c\n');
+    await c.open(dir.path);
+    expect(c.changes.map((f) => f.path), ['c.txt']);
+    expect(c.commits, isEmpty);
+
+    await c.setRange(const ReviewRange.lastCommits(1));
+    expect(c.range, const ReviewRange.lastCommits(1));
+    expect(c.changes.map((f) => f.path), ['a.txt', 'b.txt', 'c.txt']);
+    expect(c.commits.map((x) => x.subject), ['second']);
+    expect(c.additionsOf('a.txt'), 1);
+
+    await c.setRange(const ReviewRange.sinceBranch('nope'));
+    expect(c.rangeError, contains('nope'));
+    expect(c.changes, isEmpty);
+  });
+
+  test('generated files sort last and can be bulk reviewed', () async {
+    write(dir, 'pubspec.lock', 'x\n');
+    write(dir, 'z.txt', 'z\n');
+    await c.open(dir.path);
+    expect(c.changes.map((f) => f.path),
+        ['a.txt', 'b.txt', 'z.txt', 'pubspec.lock']);
+    c.markAllGeneratedReviewed();
+    expect(c.isReviewed('pubspec.lock'), isTrue);
+    expect(c.isReviewed('a.txt'), isFalse);
   });
 }

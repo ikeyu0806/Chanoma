@@ -43,4 +43,73 @@ void main() {
     await tester.pump();
     expect(find.byType(TextField), findsOneWidget);
   });
+
+  const sbs = '''@@ -1,3 +1,3 @@
+ ctx
+-old line
++new line
+ tail
+''';
+
+  Widget view({
+    bool sideBySide = false,
+    Future<List<String>?> Function()? loader,
+    bool collapsed = false,
+    String diff = sbs,
+  }) =>
+      MaterialApp(
+        home: Scaffold(
+          body: DiffView(
+            diff: parseUnifiedDiff(diff),
+            path: 'a.dart',
+            comments: CommentStore(),
+            sideBySide: sideBySide,
+            loadNewFileLines: loader,
+            collapsedByDefault: collapsed,
+          ),
+        ),
+      );
+
+  testWidgets('side by side pairs removed and added', (tester) async {
+    await tester.pumpWidget(view(sideBySide: true));
+    expect(find.byKey(const Key('pair-row-0')), findsOneWidget);
+    expect(find.byKey(const Key('pair-row-1')), findsOneWidget);
+    expect(find.byKey(const Key('pair-row-2')), findsOneWidget);
+    expect(find.byKey(const Key('pair-row-3')), findsNothing);
+    expect(find.textContaining('old line', findRichText: true), findsOneWidget);
+    expect(find.textContaining('new line', findRichText: true), findsOneWidget);
+    // Both halves of the changed pair sit on the same row.
+    final y1 = tester.getCenter(find.byKey(const Key('gutter-old-2'))).dy;
+    final y2 = tester.getCenter(find.byKey(const Key('gutter-new-2'))).dy;
+    expect(y1, y2);
+  });
+
+  testWidgets('gap row expands with file lines', (tester) async {
+    const diff = '''@@ -5,1 +5,1 @@
+-x
++y
+''';
+    final lines = List.generate(10, (i) => 'line${i + 1}');
+    lines[4] = 'y';
+    await tester.pumpWidget(view(diff: diff, loader: () async => lines));
+    expect(find.text('\u22ef 4行 \u22ef  クリックで展開'), findsOneWidget);
+    expect(find.text('\u22ef 以降を表示'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('gap-0')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('line3', findRichText: true), findsOneWidget);
+    expect(find.text('\u22ef 4行 \u22ef  クリックで展開'), findsNothing);
+    await tester.tap(find.byKey(const Key('gap-1')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('line10', findRichText: true), findsOneWidget);
+  });
+
+  testWidgets('collapsedByDefault hides until revealed', (tester) async {
+    await tester.pumpWidget(view(collapsed: true));
+    expect(find.text('生成されたファイルです'), findsOneWidget);
+    expect(find.text('1行追加・1行削除'), findsOneWidget);
+    expect(find.textContaining('new line', findRichText: true), findsNothing);
+    await tester.tap(find.text('差分を表示'));
+    await tester.pump();
+    expect(find.textContaining('new line', findRichText: true), findsOneWidget);
+  });
 }

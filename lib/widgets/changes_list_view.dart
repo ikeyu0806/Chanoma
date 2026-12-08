@@ -3,9 +3,11 @@ import 'package:path/path.dart' as p;
 
 import '../git/changed_file.dart';
 import '../review/comment_store.dart';
+import '../review/generated_files.dart';
 import '../review/review_controller.dart';
 import '../theme/ma_colors.dart';
 import 'empty_state.dart';
+import 'range_selector.dart';
 
 class ChangesListView extends StatelessWidget {
   const ChangesListView(this.controller, this.comments, {super.key});
@@ -24,16 +26,34 @@ class ChangesListView extends StatelessWidget {
             message: '変更モードはGitで管理されたフォルダで使えます',
           );
         }
-        if (controller.changes.isEmpty && !controller.isRefreshing) {
-          return const EmptyState(
-            title: '変更はありません',
-            message: 'AIが変更を加えると、ここに表示されます',
+        final changes = controller.changes;
+        if (changes.isEmpty && !controller.isRefreshing) {
+          return Column(
+            children: [
+              RangeSelector(controller),
+              const Expanded(
+                child: EmptyState(
+                  title: '変更はありません',
+                  message: 'AIが変更を加えると、ここに表示されます',
+                ),
+              ),
+            ],
           );
         }
-        final changes = controller.changes;
+        final normal = [
+          for (final c in changes)
+            if (!isGeneratedPath(c.path)) c,
+        ];
+        final generated = [
+          for (final c in changes)
+            if (isGeneratedPath(c.path)) c,
+        ];
+        final itemCount =
+            normal.length + (generated.isEmpty ? 0 : generated.length + 1);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            RangeSelector(controller),
             Padding(
               padding: const EdgeInsets.fromLTRB(10, 4, 10, 8),
               child: Row(
@@ -53,8 +73,14 @@ class ChangesListView extends StatelessWidget {
             Expanded(
               child: ListView.builder(
                 padding: const EdgeInsets.only(bottom: 6),
-                itemCount: changes.length,
-                itemBuilder: (context, i) => _row(changes[i]),
+                itemCount: itemCount,
+                itemBuilder: (context, i) {
+                  if (i < normal.length) return _row(normal[i]);
+                  if (i == normal.length) {
+                    return _generatedHeader(generated.length);
+                  }
+                  return _row(generated[i - normal.length - 1], muted: true);
+                },
               ),
             ),
           ],
@@ -63,14 +89,39 @@ class ChangesListView extends StatelessWidget {
     );
   }
 
-  Widget _row(ChangedFile file) {
+  Widget _generatedHeader(int count) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(10, 10, 10, 2),
+      child: Row(
+        children: [
+          Text(
+            '生成ファイル ($count)',
+            style: const TextStyle(fontSize: 11, color: MaColors.textMuted),
+          ),
+          const Spacer(),
+          TextButton(
+            style: TextButton.styleFrom(
+              foregroundColor: MaColors.accentText,
+              textStyle: const TextStyle(fontSize: 11),
+              minimumSize: const Size(0, 22),
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+            ),
+            onPressed: controller.markAllGeneratedReviewed,
+            child: const Text('まとめて確認済み'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _row(ChangedFile file, {bool muted = false}) {
     final selected = file.path == controller.selectedPath;
     final reviewed = controller.isReviewed(file.path);
     final radius = BorderRadius.circular(14);
     final dir = p.posix.dirname(file.path);
     final adds = controller.additionsOf(file.path);
     final dels = controller.deletionsOf(file.path);
-    final nameColor = reviewed
+    final nameColor = reviewed || muted
         ? MaColors.textMuted
         : (selected ? MaColors.selectionText : MaColors.text);
     return SizedBox(

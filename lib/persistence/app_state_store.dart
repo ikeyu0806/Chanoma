@@ -1,15 +1,21 @@
 import 'dart:convert';
 import 'dart:io';
 
+import '../git/review_range.dart';
 import '../review/review_comment.dart';
 import '../review/stable_hash.dart';
 
 class RepoState {
-  const RepoState({required this.reviewed, required this.comments});
+  const RepoState({
+    required this.reviewed,
+    required this.comments,
+    this.range = const ReviewRange.uncommitted(),
+  });
 
   /// path -> stableHash of the reviewed diff.
   final Map<String, String> reviewed;
   final List<ReviewComment> comments;
+  final ReviewRange range;
 
   static const empty = RepoState(reviewed: {}, comments: []);
 }
@@ -29,21 +35,38 @@ class AppStateStore {
   File _repoFile(String repoRoot) =>
       File('${_baseDir.path}/repos/${stableHash(repoRoot)}.json');
 
-  Future<String?> loadLastFolder() async {
+  Future<Map<String, dynamic>> _readSettings() async {
     try {
       final file = _settingsFile;
-      if (!await file.exists()) return null;
+      if (!await file.exists()) return {};
       final json = jsonDecode(await file.readAsString());
-      if (json is Map && json['lastFolder'] is String) {
-        return json['lastFolder'] as String;
-      }
+      if (json is Map<String, dynamic>) return json;
     } catch (_) {}
-    return null;
+    return {};
   }
 
-  Future<void> saveLastFolder(String path) async {
-    await _writeAtomic(_settingsFile, jsonEncode({'lastFolder': path}));
+  Future<void> _updateSettings(String key, Object value) async {
+    final settings = await _readSettings();
+    settings[key] = value;
+    await _writeAtomic(_settingsFile, jsonEncode(settings));
   }
+
+  Future<String?> loadLastFolder() async {
+    final json = await _readSettings();
+    final v = json['lastFolder'];
+    return v is String ? v : null;
+  }
+
+  Future<void> saveLastFolder(String path) =>
+      _updateSettings('lastFolder', path);
+
+  Future<bool> loadSideBySide() async {
+    final json = await _readSettings();
+    return json['sideBySide'] == true;
+  }
+
+  Future<void> saveSideBySide(bool value) =>
+      _updateSettings('sideBySide', value);
 
   Future<RepoState> loadRepoState(String repoRoot) async {
     try {
@@ -67,7 +90,11 @@ class AppStateStore {
           }
         }
       }
-      return RepoState(reviewed: reviewed, comments: comments);
+      final rawRange = json['range'];
+      final range = rawRange is Map<String, dynamic>
+          ? ReviewRange.fromJson(rawRange)
+          : const ReviewRange.uncommitted();
+      return RepoState(reviewed: reviewed, comments: comments, range: range);
     } catch (_) {
       return RepoState.empty;
     }
@@ -81,6 +108,7 @@ class AppStateStore {
         'repoRoot': repoRoot,
         'reviewed': state.reviewed,
         'comments': [for (final c in state.comments) c.toJson()],
+        'range': state.range.toJson(),
       }),
     );
   }

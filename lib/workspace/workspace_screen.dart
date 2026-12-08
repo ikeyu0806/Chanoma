@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
@@ -13,6 +14,7 @@ import '../highlight/language_detector.dart';
 import '../git/git_service.dart';
 import '../persistence/app_state_store.dart';
 import '../review/comment_store.dart';
+import '../review/generated_files.dart';
 import '../review/review_controller.dart';
 import '../review/review_prompt.dart';
 import '../review/workspace_watcher.dart';
@@ -50,6 +52,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
   int _fileCommentRequest = 0;
   _Mode _mode = _Mode.files;
   bool _showMarkdownSource = false;
+  bool _sideBySide = false;
   String? _lastSelectedPath;
   late final FocusTimer _timer = FocusTimer(
     onPhaseEnd: (f, n) => unawaited(notifyPhaseEnd(f, n)),
@@ -66,6 +69,9 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     _review.addListener(_scheduleSave);
     _comments.addListener(_scheduleSave);
     _timer.addListener(_onTimerChange);
+    unawaited(_stateStore.loadSideBySide().then((v) {
+      if (mounted && v != _sideBySide) setState(() => _sideBySide = v);
+    }));
     final initial = widget.initialFolder;
     if (initial != null) {
       unawaited(_loadFolder(initial));
@@ -101,7 +107,11 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     unawaited(
       _stateStore.saveRepoState(
         root,
-        RepoState(reviewed: _review.reviewedHashes, comments: _comments.all),
+        RepoState(
+          reviewed: _review.reviewedHashes,
+          comments: _comments.all,
+          range: _review.range,
+        ),
       ),
     );
   }
@@ -134,7 +144,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     final root = await GitService().repoRoot(path);
     if (root != null) {
       final state = await _stateStore.loadRepoState(root);
-      await _review.open(path, reviewed: state.reviewed);
+      await _review.open(path, reviewed: state.reviewed, range: state.range);
       _comments.replaceAll(state.comments);
     } else {
       await _review.open(path);
@@ -145,6 +155,27 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     if (!mounted) return;
     setState(() => _mode = _review.isRepo ? _Mode.changes : _Mode.files);
     _watcher.start(path, _onDiskChange);
+  }
+
+  void _toggleSideBySide() {
+    setState(() => _sideBySide = !_sideBySide);
+    unawaited(_stateStore.saveSideBySide(_sideBySide));
+  }
+
+  Future<List<String>?> _loadNewFileLines(String path) async {
+    final root = _review.repoRoot;
+    if (root == null) return null;
+    try {
+      final file = File(p.join(root, path));
+      if (!await file.exists() || await file.length() > 2 * 1024 * 1024) {
+        return null;
+      }
+      final bytes = await file.readAsBytes();
+      if (bytes.contains(0)) return null;
+      return const LineSplitter().convert(utf8.decode(bytes));
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<void> _copyPrompt() async {
@@ -205,6 +236,8 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
             setState(() => _mode = _Mode.files),
         const SingleActivator(LogicalKeyboardKey.keyC, meta: true, shift: true):
             _copyPrompt,
+        const SingleActivator(LogicalKeyboardKey.keyD, meta: true, shift: true):
+            _toggleSideBySide,
         const SingleActivator(LogicalKeyboardKey.enter, meta: true): () {
           if (_mode == _Mode.changes && !_textFieldFocused()) {
             _review.markReviewedAndNext();
@@ -542,6 +575,18 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
                   ],
                 ),
               ),
+              IconButton(
+                iconSize: 16,
+                visualDensity: VisualDensity.compact,
+                color: MaColors.textSecondary,
+                tooltip: _sideBySide ? '1列で表示' : '左右に並べる',
+                icon: Icon(
+                  _sideBySide
+                      ? Icons.view_agenda_outlined
+                      : Icons.vertical_split_outlined,
+                ),
+                onPressed: _toggleSideBySide,
+              ),
               TextButton.icon(
                 style: TextButton.styleFrom(
                   foregroundColor: MaColors.textSecondary,
@@ -587,6 +632,9 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
             path: selected,
             comments: _comments,
             fileCommentRequest: _fileCommentRequest,
+            sideBySide: _sideBySide,
+            loadNewFileLines: () => _loadNewFileLines(selected),
+            collapsedByDefault: isGeneratedPath(selected),
           ),
         ),
       ],

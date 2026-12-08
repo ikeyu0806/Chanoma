@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ma/git/review_range.dart';
 import 'package:ma/persistence/app_state_store.dart';
 import 'package:ma/review/review_comment.dart';
 import 'package:ma/review/stable_hash.dart';
@@ -66,5 +67,34 @@ void main() {
     final loaded = await store.loadRepoState('/bad');
     expect(loaded.reviewed, isEmpty);
     expect(loaded.comments, isEmpty);
+  });
+
+  test('range round-trip and old files default', () async {
+    await store.saveRepoState(
+      '/r',
+      const RepoState(
+        reviewed: {},
+        comments: [],
+        range: ReviewRange.sinceBranch('main'),
+      ),
+    );
+    expect((await store.loadRepoState('/r')).range,
+        const ReviewRange.sinceBranch('main'));
+    File('${dir.path}/repos/${stableHash('/old')}.json')
+      ..createSync(recursive: true)
+      ..writeAsStringSync('{"reviewed":{"a":"b"},"comments":[]}');
+    final old = await store.loadRepoState('/old');
+    expect(old.range, const ReviewRange.uncommitted());
+    expect(old.reviewed, {'a': 'b'});
+  });
+
+  test('sideBySide round-trip keeps lastFolder', () async {
+    expect(await store.loadSideBySide(), isFalse);
+    await store.saveLastFolder('/x');
+    await store.saveSideBySide(true);
+    expect(await store.loadSideBySide(), isTrue);
+    expect(await store.loadLastFolder(), '/x');
+    await store.saveLastFolder('/y');
+    expect(await store.loadSideBySide(), isTrue);
   });
 }

@@ -4,6 +4,8 @@ import 'package:path/path.dart' as p;
 import '../git/changed_file.dart';
 import '../git/diff_parser.dart';
 import '../git/git_service.dart';
+import '../git/review_range.dart';
+import 'generated_files.dart';
 import 'stable_hash.dart';
 
 class ReviewController extends ChangeNotifier {
@@ -19,6 +21,10 @@ class ReviewController extends ChangeNotifier {
   List<ChangedFile> _changes = const [];
   String? _selectedPath;
   ParsedDiff? _selectedDiff;
+  ReviewRange _range = const ReviewRange.uncommitted();
+  List<CommitInfo> _commits = const [];
+  List<String> _branchCandidates = const [];
+  String? _rangeError;
 
   final Map<String, String> _rawDiffs = {};
   final Map<String, ParsedDiff> _parsed = {};
@@ -31,6 +37,10 @@ class ReviewController extends ChangeNotifier {
   List<ChangedFile> get changes => _changes;
   String? get selectedPath => _selectedPath;
   ParsedDiff? get selectedDiff => _selectedDiff;
+  ReviewRange get range => _range;
+  List<CommitInfo> get commits => _commits;
+  List<String> get branchCandidates => _branchCandidates;
+  String? get rangeError => _rangeError;
 
   int additionsOf(String path) => _parsed[path]?.additions ?? 0;
   int deletionsOf(String path) => _parsed[path]?.deletions ?? 0;
@@ -56,8 +66,13 @@ class ReviewController extends ChangeNotifier {
   Future<void> open(
     String folder, {
     Map<String, String> reviewed = const {},
+    ReviewRange range = const ReviewRange.uncommitted(),
   }) async {
     _generation++;
+    _range = range;
+    _commits = const [];
+    _branchCandidates = const [];
+    _rangeError = null;
     _repoRoot = null;
     _isRepo = false;
     _isRefreshing = false;
@@ -76,8 +91,21 @@ class ReviewController extends ChangeNotifier {
     if (gen != _generation) return;
     _repoRoot = root;
     _isRepo = root != null;
+    if (root != null) {
+      final candidates = await _git.defaultBranchCandidates(root);
+      if (gen != _generation) return;
+      _branchCandidates = candidates;
+    }
     notifyListeners();
     if (_isRepo) await refresh();
+  }
+
+  Future<void> setRange(ReviewRange r) async {
+    _range = r;
+    _selectedPath = null;
+    _selectedDiff = null;
+    notifyListeners();
+    await refresh();
   }
 
   Future<void> refresh() async {
@@ -101,14 +129,27 @@ class ReviewController extends ChangeNotifier {
     final root = _repoRoot;
     if (root == null) return;
     final head = await _git.hasHead(root);
-    final changes = await _git.changedFiles(root);
+    final range = _range;
+    final base = await _git.resolveBase(root, range);
+    var changes = base == null
+        ? const <ChangedFile>[]
+        : await _git.changedFilesSince(root, base);
+    changes = [...changes]..sort((a, b) {
+        final ga = isGeneratedPath(a.path);
+        final gb = isGeneratedPath(b.path);
+        if (ga != gb) return ga ? 1 : -1;
+        return a.path.compareTo(b.path);
+      });
+    final commits = base == null || range.kind == ReviewRangeKind.uncommitted
+        ? const <CommitInfo>[]
+        : await _git.commitsInRange(root, base);
     final rawDiffs = <String, String>{};
     final parsed = <String, ParsedDiff>{};
     final targets = changes.take(300).toList();
     for (var i = 0; i < targets.length; i += 8) {
       final chunk = targets.skip(i).take(8).toList();
       final results = await Future.wait(
-        chunk.map((f) => _git.diffFor(root, f, hasHead: head)),
+        chunk.map((f) => _git.diffFor(root, f, hasHead: head, base: base)),
       );
       for (var j = 0; j < chunk.length; j++) {
         rawDiffs[chunk[j].path] = results[j];
@@ -117,6 +158,10 @@ class ReviewController extends ChangeNotifier {
     }
     if (gen != _generation) return;
 
+    _rangeError = base == null && range.kind == ReviewRangeKind.sinceBranch
+        ? 'ブランチ ${range.branch} との共通の祖先が見つかりません'
+        : null;
+    _commits = commits;
     _changes = changes;
     _rawDiffs
       ..clear()
@@ -172,6 +217,15 @@ class ReviewController extends ChangeNotifier {
     } else {
       final h = _diffHashes[path];
       if (h != null) _reviewedHash[path] = h;
+    }
+    notifyListeners();
+  }
+
+  void markAllGeneratedReviewed() {
+    for (final c in _changes) {
+      if (!isGeneratedPath(c.path)) continue;
+      final h = _diffHashes[c.path];
+      if (h != null) _reviewedHash[c.path] = h;
     }
     notifyListeners();
   }
