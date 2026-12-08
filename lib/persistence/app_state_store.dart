@@ -10,12 +10,16 @@ class RepoState {
     required this.reviewed,
     required this.comments,
     this.range = const ReviewRange.uncommitted(),
+    this.testCommand,
   });
 
   /// path -> stableHash of the reviewed diff.
   final Map<String, String> reviewed;
   final List<ReviewComment> comments;
   final ReviewRange range;
+
+  /// User override of the auto-detected test command.
+  final String? testCommand;
 
   static const empty = RepoState(reviewed: {}, comments: []);
 }
@@ -113,7 +117,15 @@ class AppStateStore {
       final range = rawRange is Map<String, dynamic>
           ? ReviewRange.fromJson(rawRange)
           : const ReviewRange.uncommitted();
-      return RepoState(reviewed: reviewed, comments: comments, range: range);
+      final rawCommand = json['testCommand'];
+      return RepoState(
+        reviewed: reviewed,
+        comments: comments,
+        range: range,
+        testCommand: rawCommand is String && rawCommand.isNotEmpty
+            ? rawCommand
+            : null,
+      );
     } catch (_) {
       return RepoState.empty;
     }
@@ -128,6 +140,7 @@ class AppStateStore {
         'reviewed': state.reviewed,
         'comments': [for (final c in state.comments) c.toJson()],
         'range': state.range.toJson(),
+        if (state.testCommand != null) 'testCommand': state.testCommand,
       }),
     );
   }

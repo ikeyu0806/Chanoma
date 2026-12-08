@@ -23,19 +23,26 @@ import '../review/review_prompt.dart';
 import '../review/review_summary.dart';
 import '../review/risk_detector.dart';
 import '../review/workspace_watcher.dart';
+import '../search/find_controller.dart';
+import '../tests/test_command.dart';
+import '../tests/test_runner.dart';
 import '../theme/ma_colors.dart';
 import '../widgets/changes_list_view.dart';
 import '../widgets/code_view.dart';
 import '../widgets/diff_view.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/file_tree_view.dart';
+import '../widgets/find_bar.dart';
 import '../widgets/focus_status_bar.dart';
 import '../widgets/markdown_diff_view.dart';
 import '../widgets/markdown_view.dart';
+import '../widgets/quick_open_dialog.dart';
 import '../widgets/review_summary_dialog.dart';
 import '../widgets/risk_chips.dart';
 import '../widgets/template_editor_dialog.dart';
 import '../widgets/rest_overlay.dart';
+import '../widgets/test_command_dialog.dart';
+import '../widgets/test_panel.dart';
 import 'workspace_controller.dart';
 
 enum _Mode { changes, files }
@@ -69,6 +76,12 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
   late final FocusTimer _timer = FocusTimer(
     onPhaseEnd: (f, n) => unawaited(notifyPhaseEnd(f, n)),
   );
+  final FindController _find = FindController();
+  final TestRunner _tests = TestRunner();
+  bool _testPanelOpen = false;
+  String? _testCommandOverride;
+  String? _detectedTestCommand;
+  (_Mode, String?)? _findContext;
   bool _restOverlayDismissed = false;
   FocusPhase _lastPhase = FocusPhase.focus;
 
@@ -126,6 +139,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
           reviewed: _review.reviewedHashes,
           comments: _comments.all,
           range: _review.range,
+          testCommand: _testCommandOverride,
         ),
       ),
     );
@@ -137,6 +151,8 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     _comments.removeListener(_scheduleSave);
     _timer.removeListener(_onTimerChange);
     _timer.dispose();
+    _find.dispose();
+    _tests.dispose();
     if (_saveTimer?.isActive ?? false) _saveNow();
     _watcher.stop();
     _review.dispose();
@@ -156,21 +172,128 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     _restoring = true;
     _repoRootForState = null;
     _comments.clear();
+    _tests.stop();
+    _find.close();
+    _testCommandOverride = null;
+    _detectedTestCommand = null;
     await _workspace.openFolder(path);
     final root = await GitService().repoRoot(path);
     if (root != null) {
       final state = await _stateStore.loadRepoState(root);
       await _review.open(path, reviewed: state.reviewed, range: state.range);
       _comments.replaceAll(state.comments);
+      _testCommandOverride = state.testCommand;
     } else {
       await _review.open(path);
     }
     _repoRootForState = root;
     _restoring = false;
+    unawaited(detectTestCommand(path).then((c) {
+      if (mounted && _workspace.rootPath == path) {
+        setState(() => _detectedTestCommand = c);
+      }
+    }));
     unawaited(_stateStore.saveLastFolder(path));
     if (!mounted) return;
     setState(() => _mode = _review.isRepo ? _Mode.changes : _Mode.files);
     _watcher.start(path, _onDiskChange);
+  }
+
+  Future<void> _quickOpen() async {
+    final root = _workspace.rootPath;
+    if (root == null) return;
+    final repoRoot = _review.isRepo ? _review.repoRoot : null;
+    final changed = <String, String>{}; // workspace-relative -> repo-relative
+    if (repoRoot != null) {
+      for (final c in _review.changes) {
+        final rel = p.posix.joinAll(
+          p.split(p.relative(p.join(repoRoot, c.path), from: root)),
+        );
+        if (!rel.startsWith('..')) changed[rel] = c.path;
+      }
+    }
+    final chosen = await showQuickOpenDialog(
+      context,
+      loadFiles: _workspace.allFiles,
+      changedPaths: changed.keys.toSet(),
+    );
+    if (chosen == null || !mounted) return;
+    final repoPath = changed[chosen];
+    if (repoPath != null) {
+      setState(() => _mode = _Mode.changes);
+      _review.select(repoPath);
+    } else {
+      setState(() => _mode = _Mode.files);
+      await _workspace.revealFile(p.join(root, chosen));
+    }
+  }
+
+  void _openFind() {
+    if (_workspace.rootPath == null) return;
+    _find.open();
+  }
+
+  Future<void> _runTests() async {
+    final root = _workspace.rootPath;
+    if (root == null) return;
+    setState(() => _testPanelOpen = true);
+    final command = _testCommandOverride ?? await detectTestCommand(root);
+    if (!mounted || _workspace.rootPath != root) return;
+    setState(() => _detectedTestCommand = command);
+    if (command != null) await _tests.run(root, command);
+  }
+
+  Future<void> _editTestCommand() async {
+    final result = await showTestCommandDialog(
+      context,
+      _testCommandOverride ?? _detectedTestCommand,
+    );
+    if (result == null || !mounted) return;
+    setState(() => _testCommandOverride = result.isEmpty ? null : result);
+    _scheduleSave();
+  }
+
+  Widget _testPill() {
+    return ListenableBuilder(
+      listenable: _tests,
+      builder: (context, _) {
+        final String label;
+        final Color bg;
+        final Color fg;
+        switch (_tests.status) {
+          case TestRunStatus.passed:
+            label = 'テスト ✓';
+            bg = MaColors.accentSoft;
+            fg = MaColors.accentText;
+          case TestRunStatus.failed:
+            label = 'テスト ✗';
+            bg = MaColors.removedBg;
+            fg = MaColors.removed;
+          case TestRunStatus.running:
+            label = 'テスト実行中…';
+            bg = MaColors.selection;
+            fg = MaColors.selectionText;
+          case TestRunStatus.idle:
+          case TestRunStatus.stopped:
+            return const SizedBox.shrink();
+        }
+        return Padding(
+          padding: const EdgeInsets.only(right: 12),
+          child: TextButton(
+            style: TextButton.styleFrom(
+              backgroundColor: bg,
+              foregroundColor: fg,
+              textStyle: const TextStyle(fontSize: 12),
+              minimumSize: const Size(0, 28),
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              shape: const StadiumBorder(),
+            ),
+            onPressed: () => setState(() => _testPanelOpen = !_testPanelOpen),
+            child: Text(label),
+          ),
+        );
+      },
+    );
   }
 
   void _toggleSideBySide() {
@@ -269,6 +392,9 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
       bindings: {
         const SingleActivator(LogicalKeyboardKey.keyO, meta: true): _openFolder,
         const SingleActivator(LogicalKeyboardKey.keyT, meta: true): _timer.toggle,
+        const SingleActivator(LogicalKeyboardKey.keyP, meta: true): _quickOpen,
+        const SingleActivator(LogicalKeyboardKey.keyF, meta: true): _openFind,
+        const SingleActivator(LogicalKeyboardKey.keyR, meta: true): _runTests,
         const SingleActivator(LogicalKeyboardKey.digit1, meta: true): () =>
             setState(() => _mode = _Mode.changes),
         const SingleActivator(LogicalKeyboardKey.digit2, meta: true): () =>
@@ -300,6 +426,20 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
                 _lastReviewPath = _review.selectedPath;
                 _mdDiffRendered = true;
               }
+              final findContext = (
+                _mode,
+                _mode == _Mode.changes
+                    ? _review.selectedPath
+                    : _workspace.selectedPath,
+              );
+              if (findContext != _findContext) {
+                _findContext = findContext;
+                if (_find.visible || _find.query.isNotEmpty) {
+                  WidgetsBinding.instance.addPostFrameCallback(
+                    (_) => _find.close(),
+                  );
+                }
+              }
               final root = _workspace.rootPath;
               return Scaffold(
                 backgroundColor: MaColors.background,
@@ -330,6 +470,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
                             ),
                           const Spacer(),
                           if (root != null) ...[
+                            _testPill(),
                             if (_mode == _Mode.changes) ...[
                               TextButton.icon(
                                 style: TextButton.styleFrom(
@@ -433,9 +574,32 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
                                 child: Stack(
                                   fit: StackFit.expand,
                                   children: [
-                                    _mode == _Mode.changes
-                                        ? _buildChangesContent()
-                                        : _buildFileContent(),
+                                    Column(
+                                      children: [
+                                        ListenableBuilder(
+                                          listenable: _find,
+                                          builder: (context, _) => _find.visible
+                                              ? FindBar(_find)
+                                              : const SizedBox.shrink(),
+                                        ),
+                                        Expanded(
+                                          child: _mode == _Mode.changes
+                                              ? _buildChangesContent()
+                                              : _buildFileContent(),
+                                        ),
+                                        if (_testPanelOpen)
+                                          TestPanel(
+                                            runner: _tests,
+                                            command: _testCommandOverride ??
+                                                _detectedTestCommand,
+                                            onRun: _runTests,
+                                            onEditCommand: _editTestCommand,
+                                            onClose: () => setState(
+                                              () => _testPanelOpen = false,
+                                            ),
+                                          ),
+                                      ],
+                                    ),
                                     ListenableBuilder(
                                       listenable: _timer,
                                       builder: (context, _) {
@@ -572,7 +736,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
         Expanded(
           child: isMd && !_showMarkdownSource
               ? MarkdownView(data: content, filePath: selected)
-              : CodeView(code: content, path: selected),
+              : CodeView(code: content, path: selected, find: _find),
         ),
       ],
     );
@@ -736,6 +900,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
                   onResolved: (id, v) => _comments.setResolved(id, v),
                   templates: _templates.items,
                   onEditTemplates: _editTemplates,
+                  find: _find,
                 ),
         ),
       ],

@@ -108,4 +108,17 @@ void main() {
     await store.saveCommentTemplates([]);
     expect(await store.loadCommentTemplates(), isEmpty);
   });
+
+  test('test command override round-trip', () async {
+    await store.saveRepoState(
+      '/repo',
+      const RepoState(reviewed: {}, comments: [], testCommand: 'make check'),
+    );
+    expect((await store.loadRepoState('/repo')).testCommand, 'make check');
+    await store.saveRepoState(
+      '/repo',
+      const RepoState(reviewed: {}, comments: []),
+    );
+    expect((await store.loadRepoState('/repo')).testCommand, isNull);
+  });
 }
