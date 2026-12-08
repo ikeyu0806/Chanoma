@@ -6,6 +6,8 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
+import '../focus/focus_timer.dart';
+import '../focus/phase_notifier.dart';
 import '../git/diff_parser.dart';
 import '../highlight/language_detector.dart';
 import '../git/git_service.dart';
@@ -20,7 +22,9 @@ import '../widgets/code_view.dart';
 import '../widgets/diff_view.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/file_tree_view.dart';
+import '../widgets/focus_status_bar.dart';
 import '../widgets/markdown_view.dart';
+import '../widgets/rest_overlay.dart';
 import 'workspace_controller.dart';
 
 enum _Mode { changes, files }
@@ -47,6 +51,11 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
   _Mode _mode = _Mode.files;
   bool _showMarkdownSource = false;
   String? _lastSelectedPath;
+  late final FocusTimer _timer = FocusTimer(
+    onPhaseEnd: (f, n) => unawaited(notifyPhaseEnd(f, n)),
+  );
+  bool _restOverlayDismissed = false;
+  FocusPhase _lastPhase = FocusPhase.focus;
 
   @override
   void initState() {
@@ -56,6 +65,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     _watcher = WorkspaceWatcher();
     _review.addListener(_scheduleSave);
     _comments.addListener(_scheduleSave);
+    _timer.addListener(_onTimerChange);
     final initial = widget.initialFolder;
     if (initial != null) {
       unawaited(_loadFolder(initial));
@@ -68,6 +78,13 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     final last = await _stateStore.loadLastFolder();
     if (last == null || !mounted) return;
     if (await Directory(last).exists() && mounted) await _loadFolder(last);
+  }
+
+  void _onTimerChange() {
+    if (_timer.phase != _lastPhase) {
+      _lastPhase = _timer.phase;
+      if (_restOverlayDismissed) setState(() => _restOverlayDismissed = false);
+    }
   }
 
   void _scheduleSave() {
@@ -93,6 +110,8 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
   void dispose() {
     _review.removeListener(_scheduleSave);
     _comments.removeListener(_scheduleSave);
+    _timer.removeListener(_onTimerChange);
+    _timer.dispose();
     if (_saveTimer?.isActive ?? false) _saveNow();
     _watcher.stop();
     _review.dispose();
@@ -179,6 +198,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.keyO, meta: true): _openFolder,
+        const SingleActivator(LogicalKeyboardKey.keyT, meta: true): _timer.toggle,
         const SingleActivator(LogicalKeyboardKey.digit1, meta: true): () =>
             setState(() => _mode = _Mode.changes),
         const SingleActivator(LogicalKeyboardKey.digit2, meta: true): () =>
@@ -295,7 +315,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
                     ),
                     Expanded(
                       child: Padding(
-                        padding: const EdgeInsets.all(10),
+                        padding: const EdgeInsets.fromLTRB(10, 10, 10, 0),
                         child: Row(
                           children: [
                             SizedBox(
@@ -314,15 +334,40 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
                                   borderRadius: BorderRadius.circular(14),
                                 ),
                                 clipBehavior: Clip.antiAlias,
-                                child: _mode == _Mode.changes
-                                    ? _buildChangesContent()
-                                    : _buildFileContent(),
+                                child: Stack(
+                                  children: [
+                                    Positioned.fill(
+                                      child: _mode == _Mode.changes
+                                          ? _buildChangesContent()
+                                          : _buildFileContent(),
+                                    ),
+                                    ListenableBuilder(
+                                      listenable: _timer,
+                                      builder: (context, _) {
+                                        final show =
+                                            _timer.isRunning &&
+                                            _timer.phase != FocusPhase.focus &&
+                                            !_restOverlayDismissed;
+                                        if (!show) return const SizedBox.shrink();
+                                        return Positioned.fill(
+                                          child: RestOverlay(
+                                            timer: _timer,
+                                            onDismiss: () => setState(
+                                              () => _restOverlayDismissed = true,
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
                           ],
                         ),
                       ),
                     ),
+                    FocusStatusBar(timer: _timer),
                   ],
                 ),
               );

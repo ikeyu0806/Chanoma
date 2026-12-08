@@ -1,0 +1,135 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../focus/focus_timer.dart';
+import '../theme/ma_colors.dart';
+
+class FocusStatusBar extends StatelessWidget {
+  const FocusStatusBar({super.key, required this.timer});
+
+  final FocusTimer timer;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: timer,
+      builder: (context, _) {
+        final running = timer.isRunning;
+        final isFocus = timer.phase == FocusPhase.focus;
+        final Color bg;
+        final Color fg;
+        if (!running) {
+          bg = Colors.transparent;
+          fg = MaColors.textSecondary;
+        } else if (isFocus) {
+          bg = MaColors.accentSoft;
+          fg = MaColors.accentText;
+        } else {
+          bg = MaColors.selection;
+          fg = MaColors.selectionText;
+        }
+        final count = timer.completedFocusCount;
+        final every = timer.longRestEvery;
+        final filled = (count > 0 && count % every == 0) ? every : count % every;
+        return Container(
+          height: 36,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          child: Row(
+            children: [
+              Tooltip(
+                message: '⌘T で開始 / 一時停止',
+                child: Material(
+                  color: bg,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    side: running
+                        ? BorderSide.none
+                        : const BorderSide(color: MaColors.border, width: 0.5),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: timer.toggle,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 4,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            isFocus
+                                ? Icons.local_fire_department_outlined
+                                : Icons.spa_outlined,
+                            size: 14,
+                            color: fg,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            '${focusPhaseLabel(timer.phase)} ${timer.remainingLabel}',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: fg,
+                              fontFeatures: const [FontFeature.tabularFigures()],
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Icon(
+                            running ? Icons.pause : Icons.play_arrow,
+                            size: 14,
+                            color: fg,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 4),
+              IconButton(
+                icon: const Icon(Icons.skip_next_outlined, size: 15),
+                tooltip: 'スキップ',
+                color: MaColors.textMuted,
+                visualDensity: VisualDensity.compact,
+                onPressed: timer.skip,
+              ),
+              IconButton(
+                icon: const Icon(Icons.restart_alt, size: 15),
+                tooltip: 'リセット',
+                color: MaColors.textMuted,
+                visualDensity: VisualDensity.compact,
+                onPressed: timer.reset,
+              ),
+              const SizedBox(width: 10),
+              for (var i = 0; i < every; i++)
+                Container(
+                  width: 6,
+                  height: 6,
+                  margin: EdgeInsets.only(left: i == 0 ? 0 : 4),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: i < filled ? MaColors.accent : MaColors.track,
+                  ),
+                ),
+              if (count > 0) ...[
+                const SizedBox(width: 8),
+                Text(
+                  '今日 $count 回',
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: MaColors.textMuted,
+                  ),
+                ),
+              ],
+              const Spacer(),
+              const Text(
+                '読む → 指摘する → 整える',
+                style: TextStyle(fontSize: 11, color: MaColors.textMuted),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
