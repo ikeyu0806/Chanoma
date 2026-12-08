@@ -84,6 +84,52 @@ class WorkspaceController extends ChangeNotifier {
     _fileError = null;
     notifyListeners();
 
+    final (content, error) = await _readFile(path);
+    if (id != _requestId) return;
+    _fileContent = content;
+    _fileError = error;
+    _isLoadingFile = false;
+    notifyListeners();
+  }
+
+  Future<void> reloadSelectedFile() async {
+    final path = _selectedPath;
+    if (path == null) return;
+    final id = ++_requestId;
+    var (content, error) = await _readFile(path);
+    if (id != _requestId) return;
+    if (!File(path).existsSync()) {
+      content = null;
+      error = 'ファイルが削除されました';
+    }
+    if (content == _fileContent && error == _fileError) return;
+    _fileContent = content;
+    _fileError = error;
+    _isLoadingFile = false;
+    notifyListeners();
+  }
+
+  Future<void> refreshTree() async {
+    final root = _rootPath;
+    if (root == null) return;
+    final dirs = _children.keys.toList();
+    final results = <String, List<FileNode>>{};
+    for (final dir in dirs) {
+      results[dir] = await listDirectory(dir);
+    }
+    if (_rootPath != root) return;
+    for (final entry in results.entries) {
+      if (entry.value.isEmpty && !Directory(entry.key).existsSync()) {
+        _children.remove(entry.key);
+        _expanded.remove(entry.key);
+      } else {
+        _children[entry.key] = entry.value;
+      }
+    }
+    notifyListeners();
+  }
+
+  Future<(String?, String?)> _readFile(String path) async {
     String? content;
     String? error;
     try {
@@ -110,11 +156,7 @@ class WorkspaceController extends ChangeNotifier {
     } on FileSystemException {
       error = 'ファイルを読み込めませんでした';
     }
-    if (id != _requestId) return;
-    _fileContent = content;
-    _fileError = error;
-    _isLoadingFile = false;
-    notifyListeners();
+    return (content, error);
   }
 
   String? relativePath(String path) {
