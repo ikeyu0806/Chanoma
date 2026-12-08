@@ -7,6 +7,8 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
+import '../ai/ai_notes_controller.dart';
+import '../ai/claude_log_reader.dart';
 import '../focus/focus_timer.dart';
 import '../focus/phase_notifier.dart';
 import '../git/diff_parser.dart';
@@ -27,6 +29,7 @@ import '../search/find_controller.dart';
 import '../tests/test_command.dart';
 import '../tests/test_runner.dart';
 import '../theme/ma_colors.dart';
+import '../widgets/ai_notes_panel.dart';
 import '../widgets/changes_list_view.dart';
 import '../widgets/code_view.dart';
 import '../widgets/diff_view.dart';
@@ -70,6 +73,8 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
   _Mode _mode = _Mode.files;
   bool _showMarkdownSource = false;
   bool _sideBySide = false;
+  final AiNotesController _aiNotes = AiNotesController();
+  bool _showAiNotes = true;
   bool _mdDiffRendered = true;
   String? _lastSelectedPath;
   String? _lastReviewPath;
@@ -96,6 +101,9 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     _timer.addListener(_onTimerChange);
     unawaited(_stateStore.loadSideBySide().then((v) {
       if (mounted && v != _sideBySide) setState(() => _sideBySide = v);
+    }));
+    unawaited(_stateStore.loadShowAiNotes().then((v) {
+      if (mounted && v != _showAiNotes) setState(() => _showAiNotes = v);
     }));
     unawaited(_stateStore.loadCommentTemplates().then((v) {
       if (mounted) _templates.replace(v);
@@ -158,6 +166,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     _review.dispose();
     _comments.dispose();
     _templates.dispose();
+    _aiNotes.dispose();
     _workspace.dispose();
     super.dispose();
   }
@@ -197,6 +206,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     if (!mounted) return;
     setState(() => _mode = _review.isRepo ? _Mode.changes : _Mode.files);
     _watcher.start(path, _onDiskChange);
+    unawaited(_aiNotes.load((_review.isRepo ? _review.repoRoot : null) ?? path));
   }
 
   Future<void> _quickOpen() async {
@@ -301,6 +311,11 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     unawaited(_stateStore.saveSideBySide(_sideBySide));
   }
 
+  void _toggleAiNotes() {
+    setState(() => _showAiNotes = !_showAiNotes);
+    unawaited(_stateStore.saveShowAiNotes(_showAiNotes));
+  }
+
   Future<List<String>?> _loadNewFileLines(String path) async {
     final root = _review.repoRoot;
     if (root == null) return null;
@@ -382,6 +397,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
 
   void _onDiskChange() {
     unawaited(_review.refresh());
+    _aiNotes.scheduleReload();
     unawaited(_workspace.refreshTree());
     if (_mode == _Mode.files) unawaited(_workspace.reloadSelectedFile());
   }
@@ -830,6 +846,21 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
                 ),
                 onPressed: _toggleSideBySide,
               ),
+              ListenableBuilder(
+                listenable: _aiNotes,
+                builder: (context, _) => _aiNotes.hasAnyNotes
+                    ? IconButton(
+                        iconSize: 16,
+                        visualDensity: VisualDensity.compact,
+                        color: _showAiNotes
+                            ? MaColors.accentText
+                            : MaColors.textSecondary,
+                        tooltip: _showAiNotes ? 'AIのメモを隠す' : 'AIのメモを表示',
+                        icon: const Icon(Icons.smart_toy_outlined),
+                        onPressed: _toggleAiNotes,
+                      )
+                    : const SizedBox.shrink(),
+              ),
               if (!renderedMd) ...[
                 TextButton.icon(
                   style: TextButton.styleFrom(
@@ -879,6 +910,17 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
               child: RiskChips(flags),
             ),
           ),
+        ListenableBuilder(
+          listenable: _aiNotes,
+          builder: (context, _) {
+            final notes = _showAiNotes
+                ? _aiNotes.notesFor(selected)
+                : const <AiEditNote>[];
+            return notes.isEmpty
+                ? const SizedBox.shrink()
+                : AiNotesPanel(notes: notes);
+          },
+        ),
         Expanded(
           child: renderedMd
               ? MarkdownDiffView(

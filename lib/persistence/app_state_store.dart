@@ -72,6 +72,14 @@ class AppStateStore {
   Future<void> saveSideBySide(bool value) =>
       _updateSettings('sideBySide', value);
 
+  Future<bool> loadShowAiNotes() async {
+    final json = await _readSettings();
+    return json['showAiNotes'] != false;
+  }
+
+  Future<void> saveShowAiNotes(bool value) =>
+      _updateSettings('showAiNotes', value);
+
   static const defaultCommentTemplates = [
     'テストを追加してください',
     'エッジケース（空・null・境界値）を確認してください',

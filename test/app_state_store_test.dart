@@ -23,6 +23,16 @@ void main() {
     expect(await store.loadLastFolder(), '/tmp/x');
   });
 
+  test('showAiNotes defaults to true and round-trips', () async {
+    expect(await store.loadShowAiNotes(), isTrue);
+    await store.saveLastFolder('/tmp/x');
+    await store.saveShowAiNotes(false);
+    expect(await store.loadShowAiNotes(), isFalse);
+    expect(await store.loadLastFolder(), '/tmp/x');
+    await store.saveShowAiNotes(true);
+    expect(await store.loadShowAiNotes(), isTrue);
+  });
+
   test('repo state round-trip', () async {
     const state = RepoState(
       reviewed: {'a.dart': 'abc'},
