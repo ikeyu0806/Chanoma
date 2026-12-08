@@ -97,4 +97,15 @@ void main() {
     await store.saveLastFolder('/y');
     expect(await store.loadSideBySide(), isTrue);
   });
+
+  test('comment templates default and round-trip', () async {
+    expect(await store.loadCommentTemplates(),
+        AppStateStore.defaultCommentTemplates);
+    await store.saveLastFolder('/x');
+    await store.saveCommentTemplates(['a', 'b']);
+    expect(await store.loadCommentTemplates(), ['a', 'b']);
+    expect(await store.loadLastFolder(), '/x');
+    await store.saveCommentTemplates([]);
+    expect(await store.loadCommentTemplates(), isEmpty);
+  });
 }

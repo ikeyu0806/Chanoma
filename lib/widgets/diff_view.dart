@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../git/diff_parser.dart';
 import '../highlight/code_highlighter.dart';
 import '../highlight/language_detector.dart';
+import '../review/comment_progress.dart';
 import '../review/comment_store.dart';
 import '../review/review_comment.dart';
 import '../theme/ma_colors.dart';
@@ -24,6 +25,10 @@ class DiffView extends StatefulWidget {
     this.loadNewFileLines,
     this.collapsedByDefault = false,
     this.flaggedNewLines = const {},
+    this.stateOf = _defaultStateOf,
+    this.onResolved,
+    this.templates = const [],
+    this.onEditTemplates,
   });
 
   final ParsedDiff diff;
@@ -41,6 +46,15 @@ class DiffView extends StatefulWidget {
 
   /// New-side line numbers carrying medium/high risk flags.
   final Set<int> flaggedNewLines;
+
+  /// Derived progress of a comment; defaults to the status alone.
+  final CommentState Function(ReviewComment) stateOf;
+  final void Function(String id, bool resolved)? onResolved;
+  final List<String> templates;
+  final VoidCallback? onEditTemplates;
+
+  static CommentState _defaultStateOf(ReviewComment c) =>
+      commentStateOf(c, null);
 
   @override
   State<DiffView> createState() => _DiffViewState();
@@ -345,6 +359,8 @@ class _DiffViewState extends State<DiffView> {
       return CommentEditor(
         key: ValueKey('edit-${c.id}'),
         initialText: c.body,
+        templates: widget.templates,
+        onEditTemplates: widget.onEditTemplates,
         onSubmit: (text) {
           widget.comments.update(c.id, text);
           setState(() => _editingId = null);
@@ -355,6 +371,10 @@ class _DiffViewState extends State<DiffView> {
     return CommentCard(
       key: ValueKey(c.id),
       comment: c,
+      state: widget.stateOf(c),
+      onResolved: widget.onResolved == null
+          ? null
+          : (v) => widget.onResolved!(c.id, v),
       onEdit: () => setState(() {
         _editingId = c.id;
         _draft = null;
@@ -366,6 +386,8 @@ class _DiffViewState extends State<DiffView> {
   Widget _newEditor(_Anchor anchor, DiffLine? line) {
     return CommentEditor(
       key: ValueKey('draft-${anchor.side}-${anchor.line}'),
+      templates: widget.templates,
+      onEditTemplates: widget.onEditTemplates,
       onSubmit: (text) {
         widget.comments.add(
           path: widget.path,

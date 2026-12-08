@@ -2,7 +2,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
 import '../git/changed_file.dart';
+import '../review/comment_progress.dart';
 import '../review/comment_store.dart';
+import '../review/review_comment.dart';
 import '../review/generated_files.dart';
 import '../review/review_controller.dart';
 import '../review/risk_detector.dart';
@@ -79,6 +81,7 @@ class ChangesListView extends StatelessWidget {
                       ),
                     ],
                   ),
+                  if (comments.count > 0) _progressLine(),
                   if (controller.riskFileCount > 0)
                     Padding(
                       padding: const EdgeInsets.only(top: 2),
@@ -122,6 +125,21 @@ class ChangesListView extends StatelessWidget {
     );
   }
 
+  CommentState _stateOf(ReviewComment c) =>
+      commentStateOf(c, controller.diffHashOf(c.path));
+
+  Widget _progressLine() {
+    final line = commentCountsLine(comments.all.map(_stateOf));
+    if (line.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 2),
+      child: Text(
+        line,
+        style: const TextStyle(fontSize: 11, color: MaColors.textMuted),
+      ),
+    );
+  }
+
   Widget _generatedHeader(int count) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(10, 10, 10, 2),
@@ -159,6 +177,15 @@ class ChangesListView extends StatelessWidget {
     final riskLabels = {
       for (final f in risks) riskLabel(f.kind),
     }.join('・');
+    final fileComments = [
+      for (final c in comments.forPath(file.path))
+        if (_stateOf(c) != CommentState.resolved) c,
+    ];
+    final hasAddressed = fileComments.any(
+      (c) => _stateOf(c) == CommentState.addressed,
+    );
+    final commentColor =
+        hasAddressed ? MaColors.accentText : MaColors.selectionText;
     final nameColor = reviewed || muted
         ? MaColors.textMuted
         : (selected ? MaColors.selectionText : MaColors.text);
@@ -231,20 +258,17 @@ class ChangesListView extends StatelessWidget {
                   ),
                   const SizedBox(width: 4),
                 ],
-                if (comments.countFor(file.path) > 0) ...[
+                if (fileComments.isNotEmpty) ...[
                   const SizedBox(width: 4),
-                  const Icon(
+                  Icon(
                     Icons.chat_bubble_outline,
                     size: 12,
-                    color: MaColors.selectionText,
+                    color: commentColor,
                   ),
                   const SizedBox(width: 2),
                   Text(
-                    '${comments.countFor(file.path)}',
-                    style: const TextStyle(
-                      fontSize: 11,
-                      color: MaColors.selectionText,
-                    ),
+                    '${fileComments.length}',
+                    style: TextStyle(fontSize: 11, color: commentColor),
                   ),
                   const SizedBox(width: 6),
                 ],

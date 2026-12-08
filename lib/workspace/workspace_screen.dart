@@ -13,10 +13,14 @@ import '../git/diff_parser.dart';
 import '../highlight/language_detector.dart';
 import '../git/git_service.dart';
 import '../persistence/app_state_store.dart';
+import '../review/comment_progress.dart';
 import '../review/comment_store.dart';
+import '../review/comment_templates.dart';
 import '../review/generated_files.dart';
+import '../review/review_comment.dart';
 import '../review/review_controller.dart';
 import '../review/review_prompt.dart';
+import '../review/review_summary.dart';
 import '../review/risk_detector.dart';
 import '../review/workspace_watcher.dart';
 import '../theme/ma_colors.dart';
@@ -28,7 +32,9 @@ import '../widgets/file_tree_view.dart';
 import '../widgets/focus_status_bar.dart';
 import '../widgets/markdown_diff_view.dart';
 import '../widgets/markdown_view.dart';
+import '../widgets/review_summary_dialog.dart';
 import '../widgets/risk_chips.dart';
+import '../widgets/template_editor_dialog.dart';
 import '../widgets/rest_overlay.dart';
 import 'workspace_controller.dart';
 
@@ -48,6 +54,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
   late final ReviewController _review;
   late final WorkspaceWatcher _watcher;
   final CommentStore _comments = CommentStore();
+  final CommentTemplates _templates = CommentTemplates();
   final AppStateStore _stateStore = AppStateStore();
   Timer? _saveTimer;
   String? _repoRootForState;
@@ -76,6 +83,9 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     _timer.addListener(_onTimerChange);
     unawaited(_stateStore.loadSideBySide().then((v) {
       if (mounted && v != _sideBySide) setState(() => _sideBySide = v);
+    }));
+    unawaited(_stateStore.loadCommentTemplates().then((v) {
+      if (mounted) _templates.replace(v);
     }));
     final initial = widget.initialFolder;
     if (initial != null) {
@@ -131,6 +141,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     _watcher.stop();
     _review.dispose();
     _comments.dispose();
+    _templates.dispose();
     _workspace.dispose();
     super.dispose();
   }
@@ -186,27 +197,50 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
   Future<void> _copyPrompt() async {
     if (_mode != _Mode.changes) return;
     final messenger = ScaffoldMessenger.of(context);
-    if (_comments.count == 0) {
-      messenger.showSnackBar(_snackBar('コメントがまだありません'));
+    final unsent = _comments.unsent;
+    if (unsent.isEmpty) {
+      messenger.showSnackBar(_snackBar('まだ送っていないコメントはありません'));
       return;
     }
-    final n = _comments.count;
-    await Clipboard.setData(
-      ClipboardData(text: buildReviewPrompt(_comments.all)),
-    );
+    final n = unsent.length;
+    await Clipboard.setData(ClipboardData(text: buildReviewPrompt(unsent)));
+    _comments.markSent([for (final c in unsent) c.id], _review.diffHashOf);
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(
-        _snackBar(
-          '$n件の指摘をコピーしました。Claude Codeに貼り付けてください',
-          action: SnackBarAction(
-            label: 'コメントを消去',
-            textColor: MaColors.accentSoft,
-            onPressed: _comments.clear,
-          ),
-        ),
+        _snackBar('$n件の指摘をコピーしました。Claude Codeに貼り付けてください'),
       );
   }
+
+  Future<void> _editTemplates() async {
+    final result = await showTemplateEditorDialog(context, _templates.items);
+    if (result == null) return;
+    _templates.replace(result);
+    unawaited(_stateStore.saveCommentTemplates(result));
+  }
+
+  void _showSummary() {
+    final root = _review.repoRoot;
+    if (_mode != _Mode.changes || root == null) return;
+    showReviewSummaryDialog(
+      context,
+      buildReviewSummary(
+        repoName: p.basename(root),
+        rangeLabel: _review.range.label,
+        changes: _review.changes,
+        isReviewed: _review.isReviewed,
+        additionsOf: _review.additionsOf,
+        deletionsOf: _review.deletionsOf,
+        risksOf: _review.risksOf,
+        comments: _comments.all,
+        stateOf: _commentState,
+        focusSessions: _timer.completedFocusCount,
+      ),
+    );
+  }
+
+  CommentState _commentState(ReviewComment c) =>
+      commentStateOf(c, _review.diffHashOf(c.path));
 
   SnackBar _snackBar(String text, {SnackBarAction? action}) {
     return SnackBar(
@@ -241,6 +275,8 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
             setState(() => _mode = _Mode.files),
         const SingleActivator(LogicalKeyboardKey.keyC, meta: true, shift: true):
             _copyPrompt,
+        const SingleActivator(LogicalKeyboardKey.keyS, meta: true, shift: true):
+            _showSummary,
         const SingleActivator(LogicalKeyboardKey.keyD, meta: true, shift: true):
             _toggleSideBySide,
         const SingleActivator(LogicalKeyboardKey.enter, meta: true): () {
@@ -254,7 +290,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
         child: Focus(
           autofocus: true,
           child: ListenableBuilder(
-            listenable: Listenable.merge([_workspace, _review, _comments]),
+            listenable: Listenable.merge([_workspace, _review, _comments, _templates]),
             builder: (context, _) {
               if (_workspace.selectedPath != _lastSelectedPath) {
                 _lastSelectedPath = _workspace.selectedPath;
@@ -297,10 +333,28 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
                             if (_mode == _Mode.changes) ...[
                               TextButton.icon(
                                 style: TextButton.styleFrom(
-                                  backgroundColor: _comments.count > 0
+                                  foregroundColor: MaColors.textSecondary,
+                                  textStyle: const TextStyle(fontSize: 12),
+                                  minimumSize: const Size(0, 28),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                  ),
+                                  shape: const StadiumBorder(),
+                                ),
+                                icon: const Icon(
+                                  Icons.summarize_outlined,
+                                  size: 14,
+                                ),
+                                label: const Text('まとめ'),
+                                onPressed: _showSummary,
+                              ),
+                              const SizedBox(width: 6),
+                              TextButton.icon(
+                                style: TextButton.styleFrom(
+                                  backgroundColor: _comments.unsent.isNotEmpty
                                       ? MaColors.accentSoft
                                       : null,
-                                  foregroundColor: _comments.count > 0
+                                  foregroundColor: _comments.unsent.isNotEmpty
                                       ? MaColors.accentText
                                       : MaColors.textMuted,
                                   textStyle: const TextStyle(fontSize: 12),
@@ -311,7 +365,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
                                   shape: const StadiumBorder(),
                                 ),
                                 icon: const Icon(Icons.content_copy, size: 14),
-                                label: Text('指摘をAIへコピー (${_comments.count})'),
+                                label: Text('指摘をAIへコピー (${_comments.unsent.length})'),
                                 onPressed: _copyPrompt,
                               ),
                               const SizedBox(width: 12),
@@ -678,6 +732,10 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
                   loadNewFileLines: () => _loadNewFileLines(selected),
                   collapsedByDefault: isGeneratedPath(selected),
                   flaggedNewLines: flaggedLines,
+                  stateOf: _commentState,
+                  onResolved: (id, v) => _comments.setResolved(id, v),
+                  templates: _templates.items,
+                  onEditTemplates: _editTemplates,
                 ),
         ),
       ],

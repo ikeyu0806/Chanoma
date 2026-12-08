@@ -50,6 +50,10 @@ class ReviewController extends ChangeNotifier {
   int additionsOf(String path) => _parsed[path]?.additions ?? 0;
   int deletionsOf(String path) => _parsed[path]?.deletions ?? 0;
 
+  /// Current stable hash of the file's raw diff, or null when the path is no
+  /// longer changed.
+  String? diffHashOf(String path) => _diffHashes[path];
+
   List<RiskFlag> risksOf(String path) => _risks[path] ?? const [];
 
   /// Number of files whose highest risk severity is high.

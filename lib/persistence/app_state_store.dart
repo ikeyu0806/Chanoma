@@ -68,6 +68,25 @@ class AppStateStore {
   Future<void> saveSideBySide(bool value) =>
       _updateSettings('sideBySide', value);
 
+  static const defaultCommentTemplates = [
+    'テストを追加してください',
+    'エッジケース（空・null・境界値）を確認してください',
+    'もっとシンプルに書けないか検討してください',
+    'エラー処理を追加してください',
+    '命名を分かりやすくしてください',
+    'この変更の意図を説明してください',
+  ];
+
+  Future<List<String>> loadCommentTemplates() async {
+    final json = await _readSettings();
+    final v = json['commentTemplates'];
+    if (v is List) return [for (final e in v) if (e is String) e];
+    return defaultCommentTemplates;
+  }
+
+  Future<void> saveCommentTemplates(List<String> templates) =>
+      _updateSettings('commentTemplates', templates);
+
   Future<RepoState> loadRepoState(String repoRoot) async {
     try {
       final file = _repoFile(repoRoot);

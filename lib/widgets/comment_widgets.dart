@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../review/comment_progress.dart';
 import '../review/review_comment.dart';
 import '../theme/ma_colors.dart';
 
@@ -12,14 +13,42 @@ class CommentCard extends StatelessWidget {
     required this.comment,
     required this.onEdit,
     required this.onDelete,
+    this.state = CommentState.unsent,
+    this.onResolved,
   });
 
   final ReviewComment comment;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
+  final CommentState state;
+  final ValueChanged<bool>? onResolved;
+
+  Widget _badge(String label, Color bg, Color fg) => Container(
+    margin: const EdgeInsets.only(top: 2, left: 6),
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+    decoration: BoxDecoration(
+      color: bg,
+      borderRadius: BorderRadius.circular(10),
+    ),
+    child: Text(label, style: TextStyle(fontSize: 11, color: fg)),
+  );
+
+  Widget _textAction(String label, VoidCallback onTap) => TextButton(
+    style: TextButton.styleFrom(
+      foregroundColor: MaColors.textSecondary,
+      textStyle: const TextStyle(fontSize: 11),
+      minimumSize: const Size(0, 24),
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+    ),
+    onPressed: onTap,
+    child: Text(label),
+  );
 
   @override
   Widget build(BuildContext context) {
+    final resolved = state == CommentState.resolved;
+    final sent =
+        state == CommentState.waiting || state == CommentState.addressed;
     return Container(
       margin: _kCommentMargin,
       padding: const EdgeInsets.fromLTRB(12, 8, 6, 8),
@@ -28,39 +57,62 @@ class CommentCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(10),
       ),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: resolved
+            ? CrossAxisAlignment.center
+            : CrossAxisAlignment.start,
         children: [
-          const Padding(
-            padding: EdgeInsets.only(top: 3),
+          Padding(
+            padding: EdgeInsets.only(top: resolved ? 0 : 3),
             child: Icon(
-              Icons.chat_bubble_outline,
+              resolved ? Icons.check_circle_outline : Icons.chat_bubble_outline,
               size: 14,
-              color: MaColors.selectionText,
+              color: resolved ? MaColors.textMuted : MaColors.selectionText,
             ),
           ),
           const SizedBox(width: 8),
           Expanded(
-            child: Text(
-              comment.body,
-              style: const TextStyle(
-                fontSize: 13,
-                height: 1.6,
-                color: MaColors.selectionText,
-              ),
-            ),
+            child: resolved
+                ? Text(
+                    comment.body.replaceAll('\n', ' '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: MaColors.textMuted,
+                    ),
+                  )
+                : Text(
+                    comment.body,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      height: 1.6,
+                      color: MaColors.selectionText,
+                    ),
+                  ),
           ),
           SelectionContainer.disabled(
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                IconButton(
-                  icon: const Icon(Icons.edit_outlined),
-                  iconSize: 15,
-                  color: MaColors.textMuted,
-                  visualDensity: VisualDensity.compact,
-                  tooltip: '編集',
-                  onPressed: onEdit,
-                ),
+                if (state == CommentState.waiting)
+                  _badge('対応待ち', MaColors.background, MaColors.textSecondary)
+                else if (state == CommentState.addressed)
+                  _badge('対応あり', MaColors.accentSoft, MaColors.accentText)
+                else if (resolved)
+                  _badge('解決済み', MaColors.background, MaColors.textMuted),
+                if (sent && onResolved != null)
+                  _textAction('解決', () => onResolved!(true)),
+                if (resolved && onResolved != null)
+                  _textAction('戻す', () => onResolved!(false)),
+                if (!resolved)
+                  IconButton(
+                    icon: const Icon(Icons.edit_outlined),
+                    iconSize: 15,
+                    color: MaColors.textMuted,
+                    visualDensity: VisualDensity.compact,
+                    tooltip: '編集',
+                    onPressed: onEdit,
+                  ),
                 IconButton(
                   icon: const Icon(Icons.delete_outline),
                   iconSize: 15,
@@ -84,11 +136,15 @@ class CommentEditor extends StatefulWidget {
     this.initialText = '',
     required this.onSubmit,
     required this.onCancel,
+    this.templates = const [],
+    this.onEditTemplates,
   });
 
   final String initialText;
   final ValueChanged<String> onSubmit;
   final VoidCallback onCancel;
+  final List<String> templates;
+  final VoidCallback? onEditTemplates;
 
   @override
   State<CommentEditor> createState() => _CommentEditorState();
@@ -96,6 +152,7 @@ class CommentEditor extends StatefulWidget {
 
 class _CommentEditorState extends State<CommentEditor> {
   late final TextEditingController _controller;
+  final FocusNode _focus = FocusNode();
 
   @override
   void initState() {
@@ -106,7 +163,65 @@ class _CommentEditorState extends State<CommentEditor> {
   @override
   void dispose() {
     _controller.dispose();
+    _focus.dispose();
     super.dispose();
+  }
+
+  void _insertTemplate(String template) {
+    final current = _controller.text;
+    final text = current.isEmpty ? template : '$current\n$template';
+    _controller.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
+    _focus.requestFocus();
+  }
+
+  Widget _chip({
+    required Widget child,
+    required VoidCallback onTap,
+    Key? key,
+  }) {
+    return InkWell(
+      key: key,
+      borderRadius: BorderRadius.circular(10),
+      onTap: onTap,
+      child: Ink(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        decoration: BoxDecoration(
+          color: MaColors.background,
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: child,
+      ),
+    );
+  }
+
+  Widget _templateChips() {
+    const style = TextStyle(fontSize: 11, color: MaColors.textSecondary);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Wrap(
+        spacing: 6,
+        runSpacing: 6,
+        children: [
+          for (final t in widget.templates)
+            _chip(onTap: () => _insertTemplate(t), child: Text(t, style: style)),
+          if (widget.onEditTemplates != null)
+            _chip(
+              onTap: widget.onEditTemplates!,
+              child: const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.tune, size: 12, color: MaColors.textSecondary),
+                  SizedBox(width: 4),
+                  Text('定型文を編集', style: style),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
   }
 
   void _submit() {
@@ -134,8 +249,11 @@ class _CommentEditorState extends State<CommentEditor> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (widget.templates.isNotEmpty || widget.onEditTemplates != null)
+                _templateChips(),
               TextField(
                 controller: _controller,
+                focusNode: _focus,
                 autofocus: true,
                 minLines: 2,
                 maxLines: 8,
