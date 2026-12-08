@@ -1,0 +1,125 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:path/path.dart' as p;
+
+import 'file_node.dart';
+import 'file_tree_loader.dart';
+
+class WorkspaceController extends ChangeNotifier {
+  String? _rootPath;
+  String? _selectedPath;
+  String? _fileContent;
+  String? _fileError;
+  bool _isLoadingFile = false;
+  int _requestId = 0;
+
+  final Map<String, List<FileNode>> _children = {};
+  final Set<String> _expanded = {};
+
+  String? get rootPath => _rootPath;
+  String? get selectedPath => _selectedPath;
+  String? get fileContent => _fileContent;
+  String? get fileError => _fileError;
+  bool get isLoadingFile => _isLoadingFile;
+
+  Future<void> openFolder(String path) async {
+    _requestId++;
+    _rootPath = path;
+    _children.clear();
+    _expanded.clear();
+    _selectedPath = null;
+    _fileContent = null;
+    _fileError = null;
+    _isLoadingFile = false;
+    final children = await listDirectory(path);
+    if (_rootPath != path) return;
+    _children[path] = children;
+    notifyListeners();
+  }
+
+  bool isExpanded(String dirPath) => _expanded.contains(dirPath);
+
+  Future<void> toggleDirectory(String dirPath) async {
+    if (_expanded.contains(dirPath)) {
+      _expanded.remove(dirPath);
+      notifyListeners();
+      return;
+    }
+    if (!_children.containsKey(dirPath)) {
+      final root = _rootPath;
+      final children = await listDirectory(dirPath);
+      if (_rootPath != root) return;
+      _children[dirPath] = children;
+    }
+    _expanded.add(dirPath);
+    notifyListeners();
+  }
+
+  List<TreeRow> visibleRows() {
+    final root = _rootPath;
+    if (root == null) return const [];
+    final rows = <TreeRow>[];
+    void walk(String dir, int depth) {
+      for (final node in _children[dir] ?? const <FileNode>[]) {
+        rows.add(TreeRow(node, depth));
+        if (node.isDirectory &&
+            _expanded.contains(node.path) &&
+            _children.containsKey(node.path)) {
+          walk(node.path, depth + 1);
+        }
+      }
+    }
+
+    walk(root, 0);
+    return rows;
+  }
+
+  Future<void> selectFile(String path) async {
+    final id = ++_requestId;
+    _selectedPath = path;
+    _isLoadingFile = true;
+    _fileContent = null;
+    _fileError = null;
+    notifyListeners();
+
+    String? content;
+    String? error;
+    try {
+      final file = File(path);
+      final length = await file.length();
+      if (length > 2 * 1024 * 1024) {
+        error = 'ファイルが大きすぎます（2MB超）';
+      } else {
+        final bytes = await file.readAsBytes();
+        final head = bytes.length < 8000 ? bytes.length : 8000;
+        var binary = false;
+        for (var i = 0; i < head; i++) {
+          if (bytes[i] == 0) {
+            binary = true;
+            break;
+          }
+        }
+        if (binary) {
+          error = 'バイナリファイルは表示できません';
+        } else {
+          content = utf8.decode(bytes, allowMalformed: true);
+        }
+      }
+    } on FileSystemException {
+      error = 'ファイルを読み込めませんでした';
+    }
+    if (id != _requestId) return;
+    _fileContent = content;
+    _fileError = error;
+    _isLoadingFile = false;
+    notifyListeners();
+  }
+
+  String? relativePath(String path) {
+    final root = _rootPath;
+    if (root == null) return null;
+    return p.relative(path, from: root);
+  }
+}
