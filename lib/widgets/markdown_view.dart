@@ -21,14 +21,18 @@ class MarkdownView extends StatelessWidget {
       selectable: true,
       padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 28),
       imageDirectory: p.dirname(filePath),
-      styleSheet: _styleSheet(),
-      builders: {'pre': _CodeBlockBuilder()},
+      styleSheet: maMarkdownStyleSheet(),
+      builders: maMarkdownBuilders(),
       onTapLink: (text, href, title) {},
     );
   }
 }
 
-MarkdownStyleSheet _styleSheet() {
+/// Builders shared by every markdown rendering in the app.
+Map<String, MarkdownElementBuilder> maMarkdownBuilders() =>
+    {'pre': _CodeBlockBuilder()};
+
+MarkdownStyleSheet maMarkdownStyleSheet() {
   const body = TextStyle(fontSize: 15, height: 1.8, color: MaColors.text);
   const heading = TextStyle(
     fontWeight: FontWeight.w500,

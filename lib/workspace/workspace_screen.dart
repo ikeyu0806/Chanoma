@@ -17,6 +17,7 @@ import '../review/comment_store.dart';
 import '../review/generated_files.dart';
 import '../review/review_controller.dart';
 import '../review/review_prompt.dart';
+import '../review/risk_detector.dart';
 import '../review/workspace_watcher.dart';
 import '../theme/ma_colors.dart';
 import '../widgets/changes_list_view.dart';
@@ -25,7 +26,9 @@ import '../widgets/diff_view.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/file_tree_view.dart';
 import '../widgets/focus_status_bar.dart';
+import '../widgets/markdown_diff_view.dart';
 import '../widgets/markdown_view.dart';
+import '../widgets/risk_chips.dart';
 import '../widgets/rest_overlay.dart';
 import 'workspace_controller.dart';
 
@@ -53,7 +56,9 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
   _Mode _mode = _Mode.files;
   bool _showMarkdownSource = false;
   bool _sideBySide = false;
+  bool _mdDiffRendered = true;
   String? _lastSelectedPath;
+  String? _lastReviewPath;
   late final FocusTimer _timer = FocusTimer(
     onPhaseEnd: (f, n) => unawaited(notifyPhaseEnd(f, n)),
   );
@@ -254,6 +259,10 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
               if (_workspace.selectedPath != _lastSelectedPath) {
                 _lastSelectedPath = _workspace.selectedPath;
                 _showMarkdownSource = false;
+              }
+              if (_review.selectedPath != _lastReviewPath) {
+                _lastReviewPath = _review.selectedPath;
+                _mdDiffRendered = true;
               }
               final root = _workspace.rootPath;
               return Scaffold(
@@ -536,6 +545,14 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
       return const EmptyState(title: '確認するファイルはありません');
     }
     final reviewed = r.isReviewed(selected);
+    final isMd = isMarkdownPath(selected);
+    final renderedMd = isMd && _mdDiffRendered;
+    final flags = r.risksOf(selected);
+    final flaggedLines = <int>{
+      for (final f in flags)
+        if (f.newLine != null && riskSeverity(f.kind) != RiskSeverity.low)
+          f.newLine!,
+    };
     return Column(
       children: [
         Padding(
@@ -575,6 +592,14 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
                   ],
                 ),
               ),
+              if (isMd) ...[
+                _pill('整形', _mdDiffRendered,
+                    () => setState(() => _mdDiffRendered = true)),
+                const SizedBox(width: 4),
+                _pill('差分', !_mdDiffRendered,
+                    () => setState(() => _mdDiffRendered = false)),
+                const SizedBox(width: 6),
+              ],
               IconButton(
                 iconSize: 16,
                 visualDensity: VisualDensity.compact,
@@ -587,19 +612,21 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
                 ),
                 onPressed: _toggleSideBySide,
               ),
-              TextButton.icon(
-                style: TextButton.styleFrom(
-                  foregroundColor: MaColors.textSecondary,
-                  textStyle: const TextStyle(fontSize: 12),
-                  minimumSize: const Size(0, 28),
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  shape: const StadiumBorder(),
+              if (!renderedMd) ...[
+                TextButton.icon(
+                  style: TextButton.styleFrom(
+                    foregroundColor: MaColors.textSecondary,
+                    textStyle: const TextStyle(fontSize: 12),
+                    minimumSize: const Size(0, 28),
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    shape: const StadiumBorder(),
+                  ),
+                  icon: const Icon(Icons.add_comment_outlined, size: 14),
+                  label: const Text('ファイルにコメント'),
+                  onPressed: () => setState(() => _fileCommentRequest++),
                 ),
-                icon: const Icon(Icons.add_comment_outlined, size: 14),
-                label: const Text('ファイルにコメント'),
-                onPressed: () => setState(() => _fileCommentRequest++),
-              ),
-              const SizedBox(width: 6),
+                const SizedBox(width: 6),
+              ],
               TextButton(
                 style: TextButton.styleFrom(
                   backgroundColor: reviewed ? MaColors.accentSoft : null,
@@ -626,16 +653,32 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
             ],
           ),
         ),
-        Expanded(
-          child: DiffView(
-            diff: r.selectedDiff ?? ParsedDiff.empty,
-            path: selected,
-            comments: _comments,
-            fileCommentRequest: _fileCommentRequest,
-            sideBySide: _sideBySide,
-            loadNewFileLines: () => _loadNewFileLines(selected),
-            collapsedByDefault: isGeneratedPath(selected),
+        if (flags.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: RiskChips(flags),
+            ),
           ),
+        Expanded(
+          child: renderedMd
+              ? MarkdownDiffView(
+                  loadOld: () => r.oldContentOf(selected),
+                  loadNew: () => r.newContentOf(selected),
+                  path: selected,
+                  revision: identityHashCode(r.selectedDiff),
+                )
+              : DiffView(
+                  diff: r.selectedDiff ?? ParsedDiff.empty,
+                  path: selected,
+                  comments: _comments,
+                  fileCommentRequest: _fileCommentRequest,
+                  sideBySide: _sideBySide,
+                  loadNewFileLines: () => _loadNewFileLines(selected),
+                  collapsedByDefault: isGeneratedPath(selected),
+                  flaggedNewLines: flaggedLines,
+                ),
         ),
       ],
     );

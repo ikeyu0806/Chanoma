@@ -20,6 +20,8 @@ abstract final class MaColors {
   static const Color addedBg = Color(0xFFE8EEE3);
   static const Color removed = Color(0xFF7A5F40);
   static const Color removedBg = Color(0xFFF2ECE4);
+  static const Color warning = Color(0xFFA0642B);
+  static const Color warningBg = Color(0xFFF6EADB);
   static const Color type = Color(0xFF535A68);
   static const Color number = Color(0xFF5A6E4B);
 }

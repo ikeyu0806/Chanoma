@@ -6,6 +6,9 @@ import 'review_range.dart';
 
 const String _emptyTree = '4b825dc642cb6eb9a060e54bf8d69288fbee4904';
 
+/// The revision used as the base when there is nothing to compare against.
+const String emptyTreeRevision = _emptyTree;
+
 class GitService {
   GitService({this.executable = 'git'});
 
@@ -238,6 +241,17 @@ class GitService {
       return r.stdout as String;
     } on ProcessException {
       return '';
+    }
+  }
+
+  /// Contents of [path] at [rev] (`git show rev:path`), or null on failure.
+  Future<String?> showFile(String root, String rev, String path) async {
+    try {
+      final r = await _run(['show', '$rev:$path'], root);
+      if (r.exitCode != 0) return null;
+      return r.stdout as String;
+    } on ProcessException {
+      return null;
     }
   }
 }

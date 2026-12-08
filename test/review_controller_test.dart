@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ma/git/review_range.dart';
 import 'package:ma/review/review_controller.dart';
+import 'package:ma/review/risk_detector.dart';
 import 'package:path/path.dart' as p;
 
 void git(Directory dir, List<String> args) {
@@ -119,5 +120,29 @@ void main() {
     c.markAllGeneratedReviewed();
     expect(c.isReviewed('pubspec.lock'), isTrue);
     expect(c.isReviewed('a.txt'), isFalse);
+  });
+
+  test('risky files sort first among non-generated', () async {
+    write(dir, 'aaa.txt', 'plain\n');
+    write(dir, 'zzz.dart', "const k = 'AKIAABCDEFGHIJKLMNOP';\n");
+    await c.open(dir.path);
+    final paths = c.changes.map((f) => f.path).toList();
+    expect(paths.first, 'zzz.dart');
+    expect(c.risksOf('zzz.dart').first.kind, RiskKind.secret);
+    expect(c.highRiskCount, 1);
+    expect(c.riskFileCount, 1);
+    expect(c.risksOf('a.txt'), isEmpty);
+  });
+
+  test('oldContentOf / newContentOf', () async {
+    write(dir, 'new.txt', 'brand new\n');
+    File(p.join(dir.path, 'b.txt')).deleteSync();
+    await c.open(dir.path);
+    expect(await c.oldContentOf('a.txt'), 'a\n');
+    expect(await c.newContentOf('a.txt'), 'a\nA2\n');
+    expect(await c.oldContentOf('new.txt'), '');
+    expect(await c.newContentOf('new.txt'), 'brand new\n');
+    expect(await c.oldContentOf('b.txt'), 'b\n');
+    expect(await c.newContentOf('b.txt'), '');
   });
 }

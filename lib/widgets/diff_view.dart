@@ -23,6 +23,7 @@ class DiffView extends StatefulWidget {
     this.sideBySide = false,
     this.loadNewFileLines,
     this.collapsedByDefault = false,
+    this.flaggedNewLines = const {},
   });
 
   final ParsedDiff diff;
@@ -37,6 +38,9 @@ class DiffView extends StatefulWidget {
 
   /// Show a placeholder (e.g. for generated files) until the user opts in.
   final bool collapsedByDefault;
+
+  /// New-side line numbers carrying medium/high risk flags.
+  final Set<int> flaggedNewLines;
 
   @override
   State<DiffView> createState() => _DiffViewState();
@@ -376,6 +380,9 @@ class _DiffViewState extends State<DiffView> {
     );
   }
 
+  bool _isFlagged(DiffLine line) =>
+      line.newNumber != null && widget.flaggedNewLines.contains(line.newNumber);
+
   List<WidgetBuilder> _rows() {
     final rows = <WidgetBuilder>[];
     final comments = widget.comments.forPath(widget.path);
@@ -419,6 +426,7 @@ class _DiffViewState extends State<DiffView> {
                 pair: pair,
                 numberWidth: numberWidth,
                 onComment: _openEditor,
+                flaggedNewLines: widget.flaggedNewLines,
               ));
           final left = pair.left;
           final right = pair.right;
@@ -438,6 +446,7 @@ class _DiffViewState extends State<DiffView> {
               spans: spans0,
               numberWidth: numberWidth,
               onComment: () => _openEditor(anchor),
+              flagged: _isFlagged(line),
             ));
         addAnchored(anchor, line);
       }
@@ -585,11 +594,13 @@ class _SplitRow extends StatelessWidget {
     required this.pair,
     required this.numberWidth,
     required this.onComment,
+    this.flaggedNewLines = const {},
   });
 
   final _Pair pair;
   final double numberWidth;
   final void Function(_Anchor) onComment;
+  final Set<int> flaggedNewLines;
 
   @override
   Widget build(BuildContext context) {
@@ -614,6 +625,8 @@ class _SplitRow extends StatelessWidget {
               line: right,
               spans: pair.rightSpans,
               isLeft: false,
+              flagged: right?.newNumber != null &&
+                  flaggedNewLines.contains(right!.newNumber),
               numberWidth: numberWidth,
               onComment:
                   right == null ? null : () => onComment(_anchorOf(right)),
@@ -632,11 +645,13 @@ class _SplitCell extends StatefulWidget {
     required this.isLeft,
     required this.numberWidth,
     required this.onComment,
+    this.flagged = false,
   });
 
   final DiffLine? line;
   final List<TextSpan>? spans;
   final bool isLeft;
+  final bool flagged;
   final double numberWidth;
   final VoidCallback? onComment;
 
@@ -684,7 +699,16 @@ class _SplitCellState extends State<_SplitCell> {
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
       child: Container(
-        color: bg ?? Colors.transparent,
+        key: widget.flagged ? Key('flag-new-${line.newNumber}') : null,
+        decoration: BoxDecoration(
+          color: bg,
+          border: widget.flagged
+              ? const Border(
+                  left: BorderSide(color: MaColors.warning, width: 3),
+                )
+              : null,
+        ),
+        padding: widget.flagged ? null : const EdgeInsets.only(left: 3),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -754,10 +778,12 @@ class _DiffLineRow extends StatefulWidget {
     required this.spans,
     required this.numberWidth,
     required this.onComment,
+    this.flagged = false,
   });
 
   final DiffLine line;
   final List<TextSpan> spans;
+  final bool flagged;
   final double numberWidth;
   final VoidCallback onComment;
 
@@ -798,7 +824,16 @@ class _DiffLineRowState extends State<_DiffLineRow> {
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
       child: Container(
-        color: bg ?? Colors.transparent,
+        key: widget.flagged ? Key('flag-new-${line.newNumber}') : null,
+        decoration: BoxDecoration(
+          color: bg,
+          border: widget.flagged
+              ? const Border(
+                  left: BorderSide(color: MaColors.warning, width: 3),
+                )
+              : null,
+        ),
+        padding: widget.flagged ? null : const EdgeInsets.only(left: 3),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

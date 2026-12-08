@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ma/git/diff_parser.dart';
 import 'package:ma/review/comment_store.dart';
 import 'package:ma/review/review_comment.dart';
+import 'package:ma/theme/ma_colors.dart';
 import 'package:ma/widgets/diff_view.dart';
 
 const _diff = '''@@ -1,2 +1,3 @@
@@ -111,5 +112,27 @@ void main() {
     await tester.tap(find.text('差分を表示'));
     await tester.pump();
     expect(find.textContaining('new line', findRichText: true), findsOneWidget);
+  });
+
+  testWidgets('flaggedNewLines marks lines with a warning border',
+      (tester) async {
+    for (final sideBySide in [false, true]) {
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: DiffView(
+            diff: parseUnifiedDiff(_diff),
+            path: 'a.dart',
+            comments: CommentStore(),
+            sideBySide: sideBySide,
+            flaggedNewLines: const {2},
+          ),
+        ),
+      ));
+      final box = tester.widget<Container>(find.byKey(const Key('flag-new-2')));
+      final deco = box.decoration! as BoxDecoration;
+      expect((deco.border! as Border).left.color, MaColors.warning);
+      expect(find.byKey(const Key('flag-new-1')), findsNothing);
+      expect(find.byKey(const Key('flag-new-3')), findsNothing);
+    }
   });
 }

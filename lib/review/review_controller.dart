@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
@@ -6,6 +8,7 @@ import '../git/diff_parser.dart';
 import '../git/git_service.dart';
 import '../git/review_range.dart';
 import 'generated_files.dart';
+import 'risk_detector.dart';
 import 'stable_hash.dart';
 
 class ReviewController extends ChangeNotifier {
@@ -29,7 +32,9 @@ class ReviewController extends ChangeNotifier {
   final Map<String, String> _rawDiffs = {};
   final Map<String, ParsedDiff> _parsed = {};
   final Map<String, String> _diffHashes = {};
+  final Map<String, List<RiskFlag>> _risks = {};
   final Map<String, String> _reviewedHash = {};
+  String? _base;
 
   String? get repoRoot => _repoRoot;
   bool get isRepo => _isRepo;
@@ -44,6 +49,19 @@ class ReviewController extends ChangeNotifier {
 
   int additionsOf(String path) => _parsed[path]?.additions ?? 0;
   int deletionsOf(String path) => _parsed[path]?.deletions ?? 0;
+
+  List<RiskFlag> risksOf(String path) => _risks[path] ?? const [];
+
+  /// Number of files whose highest risk severity is high.
+  int get highRiskCount => _changes
+      .where((c) => maxSeverity(risksOf(c.path)) == RiskSeverity.high)
+      .length;
+
+  /// Number of files with any medium or high risk flag.
+  int get riskFileCount => _changes.where((c) {
+        final s = maxSeverity(risksOf(c.path));
+        return s != null && s != RiskSeverity.low;
+      }).length;
 
   bool isReviewed(String path) {
     final h = _reviewedHash[path];
@@ -83,6 +101,8 @@ class ReviewController extends ChangeNotifier {
     _rawDiffs.clear();
     _parsed.clear();
     _diffHashes.clear();
+    _risks.clear();
+    _base = null;
     _reviewedHash
       ..clear()
       ..addAll(reviewed);
@@ -158,6 +178,33 @@ class ReviewController extends ChangeNotifier {
     }
     if (gen != _generation) return;
 
+    final risks = <String, List<RiskFlag>>{
+      for (final c in changes)
+        c.path: detectRisks(c.path, c.kind, parsed[c.path] ?? ParsedDiff.empty),
+    };
+    int rank(ChangedFile c) {
+      if (isGeneratedPath(c.path)) return 3;
+      switch (maxSeverity(risks[c.path] ?? const [])) {
+        case RiskSeverity.high:
+          return 0;
+        case RiskSeverity.medium:
+          return 1;
+        default:
+          return 2;
+      }
+    }
+
+    changes = [...changes]..sort((a, b) {
+        final ra = rank(a);
+        final rb = rank(b);
+        if (ra != rb) return ra.compareTo(rb);
+        return a.path.compareTo(b.path);
+      });
+
+    _base = base;
+    _risks
+      ..clear()
+      ..addAll(risks);
     _rangeError = base == null && range.kind == ReviewRangeKind.sinceBranch
         ? 'ブランチ ${range.branch} との共通の祖先が見つかりません'
         : null;
@@ -247,6 +294,39 @@ class ReviewController extends ChangeNotifier {
       }
     }
     notifyListeners();
+  }
+
+  /// The file's content on the base side of the current range ('' when it did
+  /// not exist there).
+  Future<String> oldContentOf(String path) async {
+    final root = _repoRoot;
+    final base = _base;
+    if (root == null || base == null || base == emptyTreeRevision) return '';
+    ChangedFile? file;
+    for (final c in _changes) {
+      if (c.path == path) file = c;
+    }
+    if (file != null &&
+        (file.kind == ChangeKind.added || file.kind == ChangeKind.untracked)) {
+      return '';
+    }
+    final oldPath =
+        file?.kind == ChangeKind.renamed ? (file!.oldPath ?? path) : path;
+    return await _git.showFile(root, base, oldPath) ?? '';
+  }
+
+  /// The file's current working-tree content ('' when deleted or unreadable).
+  Future<String> newContentOf(String path) async {
+    final root = _repoRoot;
+    if (root == null) return '';
+    for (final c in _changes) {
+      if (c.path == path && c.kind == ChangeKind.deleted) return '';
+    }
+    try {
+      return await File(p.join(root, path)).readAsString();
+    } catch (_) {
+      return '';
+    }
   }
 
   String absolutePath(String relative) => p.join(_repoRoot!, relative);

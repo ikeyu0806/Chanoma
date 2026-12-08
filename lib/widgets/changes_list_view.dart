@@ -5,6 +5,7 @@ import '../git/changed_file.dart';
 import '../review/comment_store.dart';
 import '../review/generated_files.dart';
 import '../review/review_controller.dart';
+import '../review/risk_detector.dart';
 import '../theme/ma_colors.dart';
 import 'empty_state.dart';
 import 'range_selector.dart';
@@ -56,17 +57,49 @@ class ChangesListView extends StatelessWidget {
             RangeSelector(controller),
             Padding(
               padding: const EdgeInsets.fromLTRB(10, 4, 10, 8),
-              child: Row(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    '${controller.reviewedCount} / ${controller.totalCount} 確認済み',
-                    style: const TextStyle(fontSize: 11, color: MaColors.type),
+                  Row(
+                    children: [
+                      Text(
+                        '${controller.reviewedCount} / ${controller.totalCount} 確認済み',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: MaColors.type,
+                        ),
+                      ),
+                      const Spacer(),
+                      const Text(
+                        'j / k で移動',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: MaColors.textMuted,
+                        ),
+                      ),
+                    ],
                   ),
-                  const Spacer(),
-                  const Text(
-                    'j / k で移動',
-                    style: TextStyle(fontSize: 11, color: MaColors.textMuted),
-                  ),
+                  if (controller.riskFileCount > 0)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.warning_amber_rounded,
+                            size: 12,
+                            color: MaColors.warning,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            '要注意 ${controller.riskFileCount}件',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: MaColors.warning,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -121,6 +154,11 @@ class ChangesListView extends StatelessWidget {
     final dir = p.posix.dirname(file.path);
     final adds = controller.additionsOf(file.path);
     final dels = controller.deletionsOf(file.path);
+    final risks = controller.risksOf(file.path);
+    final severity = maxSeverity(risks);
+    final riskLabels = {
+      for (final f in risks) riskLabel(f.kind),
+    }.join('・');
     final nameColor = reviewed || muted
         ? MaColors.textMuted
         : (selected ? MaColors.selectionText : MaColors.text);
@@ -177,6 +215,22 @@ class ChangesListView extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
+                if (severity == RiskSeverity.high ||
+                    severity == RiskSeverity.medium) ...[
+                  Tooltip(
+                    message: riskLabels,
+                    child: Icon(
+                      severity == RiskSeverity.high
+                          ? Icons.warning_amber_rounded
+                          : Icons.info_outline,
+                      size: 13,
+                      color: severity == RiskSeverity.high
+                          ? MaColors.warning
+                          : MaColors.warning.withValues(alpha: 0.7),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                ],
                 if (comments.countFor(file.path) > 0) ...[
                   const SizedBox(width: 4),
                   const Icon(
