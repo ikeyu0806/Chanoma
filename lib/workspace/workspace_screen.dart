@@ -7,7 +7,9 @@ import 'package:path/path.dart' as p;
 
 import '../git/diff_parser.dart';
 import '../highlight/language_detector.dart';
+import '../review/comment_store.dart';
 import '../review/review_controller.dart';
+import '../review/review_prompt.dart';
 import '../review/workspace_watcher.dart';
 import '../theme/ma_colors.dart';
 import '../widgets/changes_list_view.dart';
@@ -33,6 +35,8 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
   late final WorkspaceController _workspace;
   late final ReviewController _review;
   late final WorkspaceWatcher _watcher;
+  final CommentStore _comments = CommentStore();
+  int _fileCommentRequest = 0;
   _Mode _mode = _Mode.files;
   bool _showMarkdownSource = false;
   String? _lastSelectedPath;
@@ -51,6 +55,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
   void dispose() {
     _watcher.stop();
     _review.dispose();
+    _comments.dispose();
     _workspace.dispose();
     super.dispose();
   }
@@ -61,11 +66,50 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
   }
 
   Future<void> _loadFolder(String path) async {
+    _comments.clear();
     await _workspace.openFolder(path);
     await _review.open(path);
     if (!mounted) return;
     setState(() => _mode = _review.isRepo ? _Mode.changes : _Mode.files);
     _watcher.start(path, _onDiskChange);
+  }
+
+  Future<void> _copyPrompt() async {
+    if (_mode != _Mode.changes) return;
+    final messenger = ScaffoldMessenger.of(context);
+    if (_comments.count == 0) {
+      messenger.showSnackBar(_snackBar('コメントがまだありません'));
+      return;
+    }
+    final n = _comments.count;
+    await Clipboard.setData(
+      ClipboardData(text: buildReviewPrompt(_comments.all)),
+    );
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(_snackBar(
+        '$n件の指摘をコピーしました。Claude Codeに貼り付けてください',
+        action: SnackBarAction(
+          label: 'コメントを消去',
+          textColor: MaColors.accentSoft,
+          onPressed: _comments.clear,
+        ),
+      ));
+  }
+
+  SnackBar _snackBar(String text, {SnackBarAction? action}) {
+    return SnackBar(
+      content: Text(
+        text,
+        style: const TextStyle(fontSize: 13, color: MaColors.surface),
+      ),
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: MaColors.text,
+      width: 460,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      duration: const Duration(seconds: 4),
+      action: action,
+    );
   }
 
   void _onDiskChange() {
@@ -84,6 +128,8 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
             setState(() => _mode = _Mode.changes),
         const SingleActivator(LogicalKeyboardKey.digit2, meta: true): () =>
             setState(() => _mode = _Mode.files),
+        const SingleActivator(LogicalKeyboardKey.keyC, meta: true, shift: true):
+            _copyPrompt,
         const SingleActivator(LogicalKeyboardKey.enter, meta: true): () {
           if (_mode == _Mode.changes) _review.markReviewedAndNext();
         },
@@ -91,7 +137,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
       child: Focus(
         autofocus: true,
         child: ListenableBuilder(
-          listenable: Listenable.merge([_workspace, _review]),
+          listenable: Listenable.merge([_workspace, _review, _comments]),
           builder: (context, _) {
             if (_workspace.selectedPath != _lastSelectedPath) {
               _lastSelectedPath = _workspace.selectedPath;
@@ -127,6 +173,27 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
                           ),
                         const Spacer(),
                         if (root != null) ...[
+                          if (_mode == _Mode.changes) ...[
+                            TextButton.icon(
+                              style: TextButton.styleFrom(
+                                backgroundColor: _comments.count > 0
+                                    ? MaColors.accentSoft
+                                    : null,
+                                foregroundColor: _comments.count > 0
+                                    ? MaColors.accentText
+                                    : MaColors.textMuted,
+                                textStyle: const TextStyle(fontSize: 12),
+                                minimumSize: const Size(0, 28),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 12),
+                                shape: const StadiumBorder(),
+                              ),
+                              icon: const Icon(Icons.content_copy, size: 14),
+                              label: Text('指摘をAIへコピー (${_comments.count})'),
+                              onPressed: _copyPrompt,
+                            ),
+                            const SizedBox(width: 12),
+                          ],
                           _pill('変更', _mode == _Mode.changes,
                               () => setState(() => _mode = _Mode.changes)),
                           const SizedBox(width: 4),
@@ -166,7 +233,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
                             child: root == null
                                 ? const SizedBox()
                                 : _mode == _Mode.changes
-                                    ? ChangesListView(_review)
+                                    ? ChangesListView(_review, _comments)
                                     : FileTreeView(_workspace),
                           ),
                           const SizedBox(width: 10),
@@ -290,28 +357,48 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
           padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
           child: Row(
             children: [
-              Flexible(
-                child: Text(
-                  selected,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: MaColors.textSecondary,
-                  ),
+              Expanded(
+                child: Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        selected,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: MaColors.textSecondary,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      '+${r.additionsOf(selected)}',
+                      style:
+                          const TextStyle(fontSize: 12, color: MaColors.added),
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      '\u2212${r.deletionsOf(selected)}',
+                      style: const TextStyle(
+                          fontSize: 12, color: MaColors.removed),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(width: 8),
-              Text(
-                '+${r.additionsOf(selected)}',
-                style: const TextStyle(fontSize: 12, color: MaColors.added),
+              TextButton.icon(
+                style: TextButton.styleFrom(
+                  foregroundColor: MaColors.textSecondary,
+                  textStyle: const TextStyle(fontSize: 12),
+                  minimumSize: const Size(0, 28),
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  shape: const StadiumBorder(),
+                ),
+                icon: const Icon(Icons.add_comment_outlined, size: 14),
+                label: const Text('ファイルにコメント'),
+                onPressed: () => setState(() => _fileCommentRequest++),
               ),
-              const SizedBox(width: 4),
-              Text(
-                '\u2212${r.deletionsOf(selected)}',
-                style: const TextStyle(fontSize: 12, color: MaColors.removed),
-              ),
-              const Spacer(),
+              const SizedBox(width: 6),
               TextButton(
                 style: TextButton.styleFrom(
                   backgroundColor: reviewed ? MaColors.accentSoft : null,
@@ -342,6 +429,8 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
           child: DiffView(
             diff: r.selectedDiff ?? ParsedDiff.empty,
             path: selected,
+            comments: _comments,
+            fileCommentRequest: _fileCommentRequest,
           ),
         ),
       ],

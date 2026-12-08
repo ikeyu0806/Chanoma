@@ -2,19 +2,21 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
 import '../git/changed_file.dart';
+import '../review/comment_store.dart';
 import '../review/review_controller.dart';
 import '../theme/ma_colors.dart';
 import 'empty_state.dart';
 
 class ChangesListView extends StatelessWidget {
-  const ChangesListView(this.controller, {super.key});
+  const ChangesListView(this.controller, this.comments, {super.key});
 
   final ReviewController controller;
+  final CommentStore comments;
 
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: controller,
+      listenable: Listenable.merge([controller, comments]),
       builder: (context, _) {
         if (!controller.isRepo) {
           return const EmptyState(
@@ -115,6 +117,23 @@ class ChangesListView extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
+                if (comments.countFor(file.path) > 0) ...[
+                  const SizedBox(width: 4),
+                  const Icon(
+                    Icons.chat_bubble_outline,
+                    size: 12,
+                    color: MaColors.selectionText,
+                  ),
+                  const SizedBox(width: 2),
+                  Text(
+                    '${comments.countFor(file.path)}',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: MaColors.selectionText,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                ],
                 if (file.kind != ChangeKind.modified) ...[
                   const SizedBox(width: 4),
                   Text(
