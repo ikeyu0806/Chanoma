@@ -1,14 +1,20 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Row height estimate used to bring a not-yet-built row into the viewport.
+/// Row height estimate (at 100% text size) used to bring a not-yet-built row
+/// into the viewport.
 const double kFindRowHeight = 22.0;
 
 /// Jumps near [row], then centers the keyed match row once it is built.
-void scrollToFindMatch(ScrollController controller, int row, GlobalKey key) {
+void scrollToFindMatch(
+  ScrollController controller,
+  int row,
+  GlobalKey key, {
+  double rowHeight = kFindRowHeight,
+}) {
   WidgetsBinding.instance.addPostFrameCallback((_) {
     if (controller.hasClients) {
       controller.jumpTo(
-        (row * kFindRowHeight).clamp(0.0, controller.position.maxScrollExtent),
+        (row * rowHeight).clamp(0.0, controller.position.maxScrollExtent),
       );
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {

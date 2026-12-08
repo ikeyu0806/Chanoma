@@ -100,7 +100,14 @@ class _CodeViewState extends State<CodeView> {
     _lastIndex = find.currentIndex;
     setState(() {});
     final line = _matchLine[find.currentIndex];
-    if (moved && line != null) scrollToFindMatch(_scroll, line, _currentKey);
+    if (moved && line != null) {
+      scrollToFindMatch(
+        _scroll,
+        line,
+        _currentKey,
+        rowHeight: MediaQuery.textScalerOf(context).scale(kFindRowHeight),
+      );
+    }
   }
 
   @override
@@ -130,7 +137,8 @@ class _CodeViewState extends State<CodeView> {
 
   @override
   Widget build(BuildContext context) {
-    final gutterWidth = _lines.length.toString().length * 8.0 + 28;
+    final gutterWidth = MediaQuery.textScalerOf(context)
+        .scale(_lines.length.toString().length * 8.0 + 28);
     return SelectionArea(
       child: ListView.builder(
         controller: _scroll,

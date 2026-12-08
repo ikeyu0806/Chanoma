@@ -93,6 +93,16 @@ class AppStateStore {
   Future<void> saveThemeMode(MaThemeMode mode) =>
       _updateSettings('themeMode', mode.name);
 
+  Future<double> loadTextScale() async {
+    final json = await _readSettings();
+    final v = json['textScale'];
+    if (v is num) return (v.toDouble().clamp(0.8, 1.6) * 10).round() / 10;
+    return 1.0;
+  }
+
+  Future<void> saveTextScale(double scale) =>
+      _updateSettings('textScale', scale);
+
   static const defaultCommentTemplates = [
     'テストを追加してください',
     'エッジケース（空・null・境界値）を確認してください',

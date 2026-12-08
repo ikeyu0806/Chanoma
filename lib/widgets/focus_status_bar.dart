@@ -1,20 +1,27 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../focus/focus_timer.dart';
+import '../settings/text_scale_controller.dart';
 import '../stats/daily_stats.dart';
 import '../theme/ma_colors.dart';
 import 'stats_dialog.dart';
 
 class FocusStatusBar extends StatelessWidget {
-  const FocusStatusBar({super.key, required this.timer, required this.stats});
+  const FocusStatusBar({
+    super.key,
+    required this.timer,
+    required this.stats,
+    required this.textScale,
+  });
 
   final FocusTimer timer;
   final StatsController stats;
+  final TextScaleController textScale;
 
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge([timer, stats]),
+      listenable: Listenable.merge([timer, stats, textScale]),
       builder: (context, _) {
         final running = timer.isRunning;
         final isFocus = timer.phase == FocusPhase.focus;
@@ -143,6 +150,42 @@ class FocusStatusBar extends StatelessWidget {
                 ),
               ),
               const Spacer(),
+              IconButton(
+                icon: const Icon(Icons.text_decrease, size: 15),
+                tooltip: '文字を小さく (⌘−)',
+                color: MaColors.textMuted,
+                visualDensity: VisualDensity.compact,
+                onPressed: textScale.canDecrease ? textScale.decrease : null,
+              ),
+              Tooltip(
+                message: '元の大きさに戻す (⌘0)',
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(6),
+                  onTap: textScale.reset,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 4,
+                      vertical: 4,
+                    ),
+                    child: Text(
+                      textScale.label,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: MaColors.textMuted,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              IconButton(
+                icon: const Icon(Icons.text_increase, size: 15),
+                tooltip: '文字を大きく (⌘+)',
+                color: MaColors.textMuted,
+                visualDensity: VisualDensity.compact,
+                onPressed: textScale.canIncrease ? textScale.increase : null,
+              ),
+              const SizedBox(width: 10),
               Text(
                 '読む → 指摘する → 整える',
                 style: TextStyle(fontSize: 11, color: MaColors.textMuted),

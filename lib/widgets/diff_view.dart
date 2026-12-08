@@ -482,9 +482,11 @@ class _DiffViewState extends State<DiffView> {
       rows.add((_) => _newEditor(_Anchor.file, null));
     }
     final seen = <_Anchor>{};
-    final numberWidth =
-        math.max(_maxNumber, _fileLines?.length ?? 0).toString().length * 8.0 +
-            16;
+    final scaler = MediaQuery.textScalerOf(context);
+    final numberWidth = scaler.scale(
+      math.max(_maxNumber, _fileLines?.length ?? 0).toString().length * 8.0 +
+          16,
+    );
     var pairIndex = 0;
     final query = widget.find?.query ?? '';
     final currentMatch = widget.find?.currentIndex ?? 0;
@@ -652,7 +654,13 @@ class _DiffViewState extends State<DiffView> {
         if (_pendingScroll) {
           _pendingScroll = false;
           if (_currentRow >= 0) {
-            scrollToFindMatch(_scroll, _currentRow, _currentKey);
+            scrollToFindMatch(
+              _scroll,
+              _currentRow,
+              _currentKey,
+              rowHeight:
+                  MediaQuery.textScalerOf(context).scale(kFindRowHeight),
+            );
           }
         }
         final itemCount = rows.length + (noLines ? 1 : 0);
@@ -698,7 +706,7 @@ class _GapRow extends StatelessWidget {
           behavior: HitTestBehavior.opaque,
           onTap: onTap,
           child: Container(
-            height: 26,
+            height: MediaQuery.textScalerOf(context).scale(26),
             color: MaColors.background.withValues(alpha: 0.6),
             alignment: Alignment.center,
             child: Text(
@@ -855,7 +863,7 @@ class _SplitCellState extends State<_SplitCell> {
                         ),
                       ),
                       SizedBox(
-                        width: 20,
+                        width: MediaQuery.textScalerOf(context).scale(20),
                         child: _hovered
                             ? Padding(
                                 padding: EdgeInsets.only(top: 4),
@@ -987,7 +995,7 @@ class _DiffLineRowState extends State<_DiffLineRow> {
                         ),
                       ),
                       SizedBox(
-                        width: 20,
+                        width: MediaQuery.textScalerOf(context).scale(20),
                         child: _hovered
                             ? Padding(
                                 padding: EdgeInsets.only(top: 4),

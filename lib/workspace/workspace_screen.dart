@@ -27,6 +27,7 @@ import '../review/review_summary.dart';
 import '../review/risk_detector.dart';
 import '../review/workspace_watcher.dart';
 import '../search/find_controller.dart';
+import '../settings/text_scale_controller.dart';
 import '../stats/daily_stats.dart';
 import '../theme/ma_theme_scope.dart';
 import '../theme/theme_controller.dart';
@@ -56,9 +57,12 @@ import 'workspace_controller.dart';
 enum _Mode { changes, files }
 
 class WorkspaceScreen extends StatefulWidget {
-  const WorkspaceScreen({super.key, this.initialFolder});
+  const WorkspaceScreen({super.key, this.initialFolder, this.stateStore});
 
   final String? initialFolder;
+
+  /// Where settings are saved; tests pass one under a temp folder.
+  final AppStateStore? stateStore;
 
   @override
   State<WorkspaceScreen> createState() => _WorkspaceScreenState();
@@ -70,7 +74,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
   late final WorkspaceWatcher _watcher;
   final CommentStore _comments = CommentStore();
   final CommentTemplates _templates = CommentTemplates();
-  final AppStateStore _stateStore = AppStateStore();
+  late final AppStateStore _stateStore = widget.stateStore ?? AppStateStore();
   Timer? _saveTimer;
   String? _repoRootForState;
   bool _restoring = false;
@@ -91,6 +95,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
       if (f == FocusPhase.focus) _stats.recordFocus(d);
     },
   );
+  final TextScaleController _textScale = TextScaleController();
   final FindController _find = FindController();
   final TestRunner _tests = TestRunner();
   bool _testPanelOpen = false;
@@ -112,15 +117,27 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     unawaited(_stats.load());
     _menuBar.setToggleHandler(_timer.toggle);
     _updateMenuBar();
-    unawaited(_stateStore.loadSideBySide().then((v) {
-      if (mounted && v != _sideBySide) setState(() => _sideBySide = v);
-    }));
-    unawaited(_stateStore.loadShowAiNotes().then((v) {
-      if (mounted && v != _showAiNotes) setState(() => _showAiNotes = v);
-    }));
-    unawaited(_stateStore.loadCommentTemplates().then((v) {
-      if (mounted) _templates.replace(v);
-    }));
+    unawaited(
+      _stateStore.loadSideBySide().then((v) {
+        if (mounted && v != _sideBySide) setState(() => _sideBySide = v);
+      }),
+    );
+    unawaited(
+      _stateStore.loadTextScale().then((v) {
+        if (mounted) _textScale.setScale(v);
+      }),
+    );
+    _textScale.addListener(_onTextScaleChange);
+    unawaited(
+      _stateStore.loadShowAiNotes().then((v) {
+        if (mounted && v != _showAiNotes) setState(() => _showAiNotes = v);
+      }),
+    );
+    unawaited(
+      _stateStore.loadCommentTemplates().then((v) {
+        if (mounted) _templates.replace(v);
+      }),
+    );
     final initial = widget.initialFolder;
     if (initial != null) {
       unawaited(_loadFolder(initial));
@@ -187,6 +204,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     _timer.removeListener(_onTimerChange);
     _timer.dispose();
     _stats.dispose();
+    _textScale.dispose();
     _find.dispose();
     _tests.dispose();
     if (_saveTimer?.isActive ?? false) _saveNow();
@@ -225,16 +243,20 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     }
     _repoRootForState = root;
     _restoring = false;
-    unawaited(detectTestCommand(path).then((c) {
-      if (mounted && _workspace.rootPath == path) {
-        setState(() => _detectedTestCommand = c);
-      }
-    }));
+    unawaited(
+      detectTestCommand(path).then((c) {
+        if (mounted && _workspace.rootPath == path) {
+          setState(() => _detectedTestCommand = c);
+        }
+      }),
+    );
     unawaited(_stateStore.saveLastFolder(path));
     if (!mounted) return;
     setState(() => _mode = _review.isRepo ? _Mode.changes : _Mode.files);
     _watcher.start(path, _onDiskChange);
-    unawaited(_aiNotes.load((_review.isRepo ? _review.repoRoot : null) ?? path));
+    unawaited(
+      _aiNotes.load((_review.isRepo ? _review.repoRoot : null) ?? path),
+    );
   }
 
   Future<void> _quickOpen() async {
@@ -374,9 +396,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     _stats.recordCommentsSent(n);
     messenger
       ..hideCurrentSnackBar()
-      ..showSnackBar(
-        _snackBar('$n件の指摘をコピーしました。Claude Codeに貼り付けてください'),
-      );
+      ..showSnackBar(_snackBar('$n件の指摘をコピーしました。Claude Codeに貼り付けてください'));
   }
 
   Future<void> _editTemplates() async {
@@ -424,6 +444,14 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     );
   }
 
+  double _savedTextScale = 1.0;
+
+  void _onTextScaleChange() {
+    if (_textScale.scale == _savedTextScale) return;
+    _savedTextScale = _textScale.scale;
+    unawaited(_stateStore.saveTextScale(_savedTextScale));
+  }
+
   void _onDiskChange() {
     unawaited(_review.refresh());
     _aiNotes.scheduleReload();
@@ -439,7 +467,8 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
         const SingleActivator(LogicalKeyboardKey.keyL, meta: true, shift: true):
             themeController.cycleMode,
         const SingleActivator(LogicalKeyboardKey.keyO, meta: true): _openFolder,
-        const SingleActivator(LogicalKeyboardKey.keyT, meta: true): _timer.toggle,
+        const SingleActivator(LogicalKeyboardKey.keyT, meta: true):
+            _timer.toggle,
         const SingleActivator(LogicalKeyboardKey.keyP, meta: true): _quickOpen,
         const SingleActivator(LogicalKeyboardKey.keyF, meta: true): _openFind,
         const SingleActivator(LogicalKeyboardKey.keyR, meta: true): _runTests,
@@ -453,8 +482,31 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
             _showSummary,
         const SingleActivator(LogicalKeyboardKey.keyD, meta: true, shift: true):
             _toggleSideBySide,
-        const SingleActivator(LogicalKeyboardKey.keyY, meta: true, shift: true):
-            () => showStatsDialog(context, _stats),
+        const SingleActivator(
+          LogicalKeyboardKey.keyY,
+          meta: true,
+          shift: true,
+        ): () =>
+            showStatsDialog(context, _stats),
+        for (final key in [
+          LogicalKeyboardKey.equal,
+          LogicalKeyboardKey.add,
+          LogicalKeyboardKey.numpadAdd,
+          LogicalKeyboardKey.semicolon,
+        ]) ...{
+          SingleActivator(key, meta: true): _textScale.increase,
+          SingleActivator(key, meta: true, shift: true): _textScale.increase,
+        },
+        for (final key in [
+          LogicalKeyboardKey.minus,
+          LogicalKeyboardKey.numpadSubtract,
+        ])
+          SingleActivator(key, meta: true): _textScale.decrease,
+        for (final key in [
+          LogicalKeyboardKey.digit0,
+          LogicalKeyboardKey.numpad0,
+        ])
+          SingleActivator(key, meta: true): _textScale.reset,
         const SingleActivator(LogicalKeyboardKey.enter, meta: true): () {
           if (_mode == _Mode.changes && !_textFieldFocused()) {
             _review.markReviewedAndNext();
@@ -466,7 +518,12 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
         child: Focus(
           autofocus: true,
           child: ListenableBuilder(
-            listenable: Listenable.merge([_workspace, _review, _comments, _templates]),
+            listenable: Listenable.merge([
+              _workspace,
+              _review,
+              _comments,
+              _templates,
+            ]),
             builder: (context, _) {
               if (_workspace.selectedPath != _lastSelectedPath) {
                 _lastSelectedPath = _workspace.selectedPath;
@@ -556,7 +613,9 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
                                   shape: const StadiumBorder(),
                                 ),
                                 icon: const Icon(Icons.content_copy, size: 14),
-                                label: Text('指摘をAIへコピー (${_comments.unsent.length})'),
+                                label: Text(
+                                  '指摘をAIへコピー (${_comments.unsent.length})',
+                                ),
                                 onPressed: _copyPrompt,
                               ),
                               const SizedBox(width: 12),
@@ -637,31 +696,44 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
                                 child: Stack(
                                   fit: StackFit.expand,
                                   children: [
-                                    Column(
-                                      children: [
-                                        ListenableBuilder(
-                                          listenable: _find,
-                                          builder: (context, _) => _find.visible
-                                              ? FindBar(_find)
-                                              : const SizedBox.shrink(),
-                                        ),
-                                        Expanded(
-                                          child: _mode == _Mode.changes
-                                              ? _buildChangesContent()
-                                              : _buildFileContent(),
-                                        ),
-                                        if (_testPanelOpen)
-                                          TestPanel(
-                                            runner: _tests,
-                                            command: _testCommandOverride ??
-                                                _detectedTestCommand,
-                                            onRun: _runTests,
-                                            onEditCommand: _editTestCommand,
-                                            onClose: () => setState(
-                                              () => _testPanelOpen = false,
-                                            ),
+                                    ListenableBuilder(
+                                      listenable: _textScale,
+                                      builder: (context, child) => MediaQuery(
+                                        data: MediaQuery.of(context).copyWith(
+                                          textScaler: TextScaler.linear(
+                                            _textScale.scale,
                                           ),
-                                      ],
+                                        ),
+                                        child: child!,
+                                      ),
+                                      child: Column(
+                                        children: [
+                                          ListenableBuilder(
+                                            listenable: _find,
+                                            builder: (context, _) =>
+                                                _find.visible
+                                                ? FindBar(_find)
+                                                : const SizedBox.shrink(),
+                                          ),
+                                          Expanded(
+                                            child: _mode == _Mode.changes
+                                                ? _buildChangesContent()
+                                                : _buildFileContent(),
+                                          ),
+                                          if (_testPanelOpen)
+                                            TestPanel(
+                                              runner: _tests,
+                                              command:
+                                                  _testCommandOverride ??
+                                                  _detectedTestCommand,
+                                              onRun: _runTests,
+                                              onEditCommand: _editTestCommand,
+                                              onClose: () => setState(
+                                                () => _testPanelOpen = false,
+                                              ),
+                                            ),
+                                        ],
+                                      ),
                                     ),
                                     ListenableBuilder(
                                       listenable: _timer,
@@ -670,7 +742,9 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
                                             _timer.isRunning &&
                                             _timer.phase != FocusPhase.focus &&
                                             !_restOverlayDismissed;
-                                        if (!show) return const SizedBox.shrink();
+                                        if (!show) {
+                                          return const SizedBox.shrink();
+                                        }
                                         return RestOverlay(
                                           timer: _timer,
                                           onDismiss: () => setState(
@@ -687,7 +761,11 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
                         ),
                       ),
                     ),
-                    FocusStatusBar(timer: _timer, stats: _stats),
+                    FocusStatusBar(
+                      timer: _timer,
+                      stats: _stats,
+                      textScale: _textScale,
+                    ),
                   ],
                 ),
               );
@@ -774,10 +852,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
             children: [
               Text(
                 c.relativePath(selected) ?? selected,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: MaColors.textSecondary,
-                ),
+                style: TextStyle(fontSize: 12, color: MaColors.textSecondary),
               ),
               const Spacer(),
               if (isMd) ...[
@@ -857,28 +932,28 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
                     const SizedBox(width: 8),
                     Text(
                       '+${r.additionsOf(selected)}',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: MaColors.added,
-                      ),
+                      style: TextStyle(fontSize: 12, color: MaColors.added),
                     ),
                     const SizedBox(width: 4),
                     Text(
                       '\u2212${r.deletionsOf(selected)}',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: MaColors.removed,
-                      ),
+                      style: TextStyle(fontSize: 12, color: MaColors.removed),
                     ),
                   ],
                 ),
               ),
               if (isMd) ...[
-                _pill('整形', _mdDiffRendered,
-                    () => setState(() => _mdDiffRendered = true)),
+                _pill(
+                  '整形',
+                  _mdDiffRendered,
+                  () => setState(() => _mdDiffRendered = true),
+                ),
                 const SizedBox(width: 4),
-                _pill('差分', !_mdDiffRendered,
-                    () => setState(() => _mdDiffRendered = false)),
+                _pill(
+                  '差分',
+                  !_mdDiffRendered,
+                  () => setState(() => _mdDiffRendered = false),
+                ),
                 const SizedBox(width: 6),
               ],
               IconButton(

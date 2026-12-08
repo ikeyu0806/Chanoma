@@ -44,6 +44,12 @@ void main() {
     expect(await store.loadThemeMode(), MaThemeMode.day);
   });
 
+  test('text scale defaults to 1.0 and round-trips', () async {
+    expect(await store.loadTextScale(), 1.0);
+    await store.saveTextScale(1.3);
+    expect(await store.loadTextScale(), 1.3);
+  });
+
   test('repo state round-trip', () async {
     const state = RepoState(
       reviewed: {'a.dart': 'abc'},
