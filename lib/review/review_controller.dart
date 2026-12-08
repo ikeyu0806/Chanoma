@@ -4,6 +4,7 @@ import 'package:path/path.dart' as p;
 import '../git/changed_file.dart';
 import '../git/diff_parser.dart';
 import '../git/git_service.dart';
+import 'stable_hash.dart';
 
 class ReviewController extends ChangeNotifier {
   ReviewController({GitService? git}) : _git = git ?? GitService();
@@ -21,7 +22,8 @@ class ReviewController extends ChangeNotifier {
 
   final Map<String, String> _rawDiffs = {};
   final Map<String, ParsedDiff> _parsed = {};
-  final Map<String, int> _reviewedHash = {};
+  final Map<String, String> _diffHashes = {};
+  final Map<String, String> _reviewedHash = {};
 
   String? get repoRoot => _repoRoot;
   bool get isRepo => _isRepo;
@@ -35,14 +37,26 @@ class ReviewController extends ChangeNotifier {
 
   bool isReviewed(String path) {
     final h = _reviewedHash[path];
-    return h != null && h == _rawDiffs[path]?.hashCode;
+    return h != null && h == _diffHashes[path];
+  }
+
+  Map<String, String> get reviewedHashes => Map.unmodifiable(_reviewedHash);
+
+  void restoreReviewed(Map<String, String> hashes) {
+    _reviewedHash
+      ..clear()
+      ..addAll(hashes);
+    notifyListeners();
   }
 
   int get reviewedCount => _changes.where((c) => isReviewed(c.path)).length;
   int get totalCount => _changes.length;
   double get progress => totalCount == 0 ? 0 : reviewedCount / totalCount;
 
-  Future<void> open(String folder) async {
+  Future<void> open(
+    String folder, {
+    Map<String, String> reviewed = const {},
+  }) async {
     _generation++;
     _repoRoot = null;
     _isRepo = false;
@@ -53,7 +67,10 @@ class ReviewController extends ChangeNotifier {
     _selectedDiff = null;
     _rawDiffs.clear();
     _parsed.clear();
-    _reviewedHash.clear();
+    _diffHashes.clear();
+    _reviewedHash
+      ..clear()
+      ..addAll(reviewed);
     final gen = _generation;
     final root = await _git.repoRoot(folder);
     if (gen != _generation) return;
@@ -107,6 +124,9 @@ class ReviewController extends ChangeNotifier {
     _parsed
       ..clear()
       ..addAll(parsed);
+    _diffHashes
+      ..clear()
+      ..addAll({for (final e in rawDiffs.entries) e.key: stableHash(e.value)});
     final paths = changes.map((c) => c.path).toSet();
     _reviewedHash.removeWhere((path, _) => !paths.contains(path));
 
@@ -130,11 +150,27 @@ class ReviewController extends ChangeNotifier {
     notifyListeners();
   }
 
+  void selectNext() => _selectOffset(1);
+
+  void selectPrevious() => _selectOffset(-1);
+
+  void _selectOffset(int delta) {
+    if (_changes.isEmpty) return;
+    final index = _changes.indexWhere((c) => c.path == _selectedPath);
+    if (index < 0) {
+      select(_changes.first.path);
+      return;
+    }
+    final next = index + delta;
+    if (next < 0 || next >= _changes.length) return;
+    select(_changes[next].path);
+  }
+
   void toggleReviewed(String path) {
     if (isReviewed(path)) {
       _reviewedHash.remove(path);
     } else {
-      final h = _rawDiffs[path]?.hashCode;
+      final h = _diffHashes[path];
       if (h != null) _reviewedHash[path] = h;
     }
     notifyListeners();
@@ -143,7 +179,7 @@ class ReviewController extends ChangeNotifier {
   void markReviewedAndNext() {
     final path = _selectedPath;
     if (path == null) return;
-    final h = _rawDiffs[path]?.hashCode;
+    final h = _diffHashes[path];
     if (h != null) _reviewedHash[path] = h;
     final index = _changes.indexWhere((c) => c.path == path);
     if (index >= 0) {

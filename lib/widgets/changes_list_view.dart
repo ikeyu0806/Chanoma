@@ -36,9 +36,18 @@ class ChangesListView extends StatelessWidget {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(10, 4, 10, 8),
-              child: Text(
-                '${controller.reviewedCount} / ${controller.totalCount} 確認済み',
-                style: const TextStyle(fontSize: 11, color: MaColors.type),
+              child: Row(
+                children: [
+                  Text(
+                    '${controller.reviewedCount} / ${controller.totalCount} 確認済み',
+                    style: const TextStyle(fontSize: 11, color: MaColors.type),
+                  ),
+                  const Spacer(),
+                  const Text(
+                    'j / k で移動',
+                    style: TextStyle(fontSize: 11, color: MaColors.textMuted),
+                  ),
+                ],
               ),
             ),
             Expanded(
@@ -148,16 +157,17 @@ class ChangesListView extends StatelessWidget {
                   const SizedBox(width: 4),
                   Text(
                     '+$adds',
-                    style:
-                        const TextStyle(fontSize: 11, color: MaColors.added),
+                    style: const TextStyle(fontSize: 11, color: MaColors.added),
                   ),
                 ],
                 if (dels > 0) ...[
                   const SizedBox(width: 4),
                   Text(
                     '−$dels',
-                    style:
-                        const TextStyle(fontSize: 11, color: MaColors.removed),
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: MaColors.removed,
+                    ),
                   ),
                 ],
               ],

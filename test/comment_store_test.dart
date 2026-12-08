@@ -13,8 +13,7 @@ void main() {
     s.add(path: 'a.dart', side: CommentSide.newSide, line: 2, body: 'a2');
     final file = s.add(path: 'a.dart', body: 'file');
     expect(notified, 5);
-    expect(s.all.map((c) => c.body),
-        ['file', 'a2', 'a5o', 'a5n', 'b1']);
+    expect(s.all.map((c) => c.body), ['file', 'a2', 'a5o', 'a5n', 'b1']);
     expect(file.id, 'c5');
     expect(s.forPath('a.dart').length, 4);
     expect(s.countFor('b.dart'), 1);
@@ -27,5 +26,16 @@ void main() {
     s.clear();
     expect(s.count, 0);
     expect(notified, 8);
+  });
+
+  test('replaceAll keeps ids unique', () {
+    final s = CommentStore();
+    s.replaceAll(const [
+      ReviewComment(id: 'c3', path: 'a', body: 'x'),
+      ReviewComment(id: 'c12', path: 'a', body: 'y'),
+    ]);
+    expect(s.count, 2);
+    final added = s.add(path: 'a', body: 'z');
+    expect(added.id, 'c13');
   });
 }

@@ -71,6 +71,19 @@ class CommentStore extends ChangeNotifier {
     if (_items.length != before) notifyListeners();
   }
 
+  void replaceAll(List<ReviewComment> comments) {
+    _items
+      ..clear()
+      ..addAll(comments);
+    var max = 0;
+    for (final c in comments) {
+      final n = int.tryParse(c.id.replaceFirst(RegExp(r'^\D+'), ''));
+      if (n != null && n > max) max = n;
+    }
+    _counter = max;
+    notifyListeners();
+  }
+
   void clear() {
     if (_items.isEmpty) return;
     _items.clear();

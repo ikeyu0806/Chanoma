@@ -1,0 +1,70 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:ma/persistence/app_state_store.dart';
+import 'package:ma/review/review_comment.dart';
+import 'package:ma/review/stable_hash.dart';
+
+void main() {
+  late Directory dir;
+  late AppStateStore store;
+
+  setUp(() {
+    dir = Directory.systemTemp.createTempSync('ma_state_');
+    store = AppStateStore(baseDir: dir);
+  });
+
+  tearDown(() => dir.deleteSync(recursive: true));
+
+  test('last folder round-trip', () async {
+    expect(await store.loadLastFolder(), isNull);
+    await store.saveLastFolder('/tmp/x');
+    expect(await store.loadLastFolder(), '/tmp/x');
+  });
+
+  test('repo state round-trip', () async {
+    const state = RepoState(
+      reviewed: {'a.dart': 'abc'},
+      comments: [
+        ReviewComment(
+          id: 'c1',
+          path: 'a.dart',
+          side: CommentSide.newSide,
+          line: 3,
+          lineText: 'x',
+          body: 'new',
+        ),
+        ReviewComment(
+          id: 'c2',
+          path: 'a.dart',
+          side: CommentSide.oldSide,
+          line: 4,
+          lineText: 'y',
+          body: 'old',
+        ),
+        ReviewComment(id: 'c3', path: 'b.dart', body: 'file'),
+      ],
+    );
+    await store.saveRepoState('/repo', state);
+    final loaded = await store.loadRepoState('/repo');
+    expect(loaded.reviewed, {'a.dart': 'abc'});
+    expect(loaded.comments.map((c) => c.id), ['c1', 'c2', 'c3']);
+    expect(loaded.comments[0].side, CommentSide.newSide);
+    expect(loaded.comments[1].side, CommentSide.oldSide);
+    expect(loaded.comments[1].line, 4);
+    expect(loaded.comments[1].lineText, 'y');
+    expect(loaded.comments[2].isFileLevel, isTrue);
+    expect(loaded.comments[2].side, isNull);
+  });
+
+  test('missing and corrupt files give empty state', () async {
+    expect((await store.loadRepoState('/none')).comments, isEmpty);
+    final file = File('${dir.path}/repos/${stableHash('/bad')}.json')
+      ..createSync(recursive: true)
+      ..writeAsStringSync('{not json');
+    expect(file.existsSync(), isTrue);
+    final loaded = await store.loadRepoState('/bad');
+    expect(loaded.reviewed, isEmpty);
+    expect(loaded.comments, isEmpty);
+  });
+}
