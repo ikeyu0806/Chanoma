@@ -2,8 +2,14 @@ import 'package:material_ui/material_ui.dart';
 
 import 'ma_colors.dart';
 
-const String kCodeFontFamily = 'Menlo';
-const List<String> kCodeFontFallback = ['Hiragino Sans'];
+/// Bundled fonts (assets/fonts, SIL OFL). The no-ligature JetBrains Mono
+/// keeps `!=`, `=>` and `>=` exactly as written, which matters in review.
+const String kCodeFontFamily = 'JetBrainsMonoNL';
+const List<String> kCodeFontFallback = ['ZenKakuGothicNew', 'Hiragino Sans'];
+
+/// UI and prose font: soft, calm Japanese gothic.
+const String kUiFontFamily = 'ZenKakuGothicNew';
+const List<String> kUiFontFallback = ['Hiragino Sans'];
 
 TextStyle codeTextStyle({double fontSize = 13}) => TextStyle(
       fontFamily: kCodeFontFamily,
@@ -17,9 +23,16 @@ ThemeData buildMaTheme() {
   final dark = MaColors.palette.brightness == Brightness.dark;
   final scheme = dark ? ColorScheme.dark : ColorScheme.light;
   final brightness = dark ? Brightness.dark : Brightness.light;
-  final base = ThemeData(useMaterial3: true, brightness: brightness);
+  final base = ThemeData(
+    useMaterial3: true,
+    brightness: brightness,
+    fontFamily: kUiFontFamily,
+    fontFamilyFallback: kUiFontFallback,
+  );
   return ThemeData(
     useMaterial3: true,
+    fontFamily: kUiFontFamily,
+    fontFamilyFallback: kUiFontFallback,
     scaffoldBackgroundColor: MaColors.background,
     brightness: brightness,
     colorScheme: scheme(

@@ -33,8 +33,16 @@ Map<String, MarkdownElementBuilder> maMarkdownBuilders() =>
     {'pre': _CodeBlockBuilder()};
 
 MarkdownStyleSheet maMarkdownStyleSheet() {
-  final body = TextStyle(fontSize: 15, height: 1.8, color: MaColors.text);
+  final body = TextStyle(
+    fontFamily: kUiFontFamily,
+    fontFamilyFallback: kUiFontFallback,
+    fontSize: 15,
+    height: 1.8,
+    color: MaColors.text,
+  );
   final heading = TextStyle(
+    fontFamily: kUiFontFamily,
+    fontFamilyFallback: kUiFontFallback,
     fontWeight: FontWeight.w500,
     height: 1.5,
     color: MaColors.text,

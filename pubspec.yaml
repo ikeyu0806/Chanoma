@@ -63,6 +63,25 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
+  # Bundled under the SIL Open Font License (see assets/fonts/*-OFL.txt).
+  fonts:
+    - family: ZenKakuGothicNew
+      fonts:
+        - asset: assets/fonts/ZenKakuGothicNew-Regular.ttf
+        - asset: assets/fonts/ZenKakuGothicNew-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/ZenKakuGothicNew-Bold.ttf
+          weight: 700
+    - family: JetBrainsMonoNL
+      fonts:
+        - asset: assets/fonts/JetBrainsMonoNL-Regular.ttf
+        - asset: assets/fonts/JetBrainsMonoNL-Italic.ttf
+          style: italic
+        - asset: assets/fonts/JetBrainsMonoNL-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/JetBrainsMonoNL-Bold.ttf
+          weight: 700
+
   # To add assets to your application, add an assets section, like this:
   # assets:
   #   - images/a_dot_burr.jpeg
