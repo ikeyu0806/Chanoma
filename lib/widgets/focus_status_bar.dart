@@ -1,17 +1,20 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../focus/focus_timer.dart';
+import '../stats/daily_stats.dart';
 import '../theme/ma_colors.dart';
+import 'stats_dialog.dart';
 
 class FocusStatusBar extends StatelessWidget {
-  const FocusStatusBar({super.key, required this.timer});
+  const FocusStatusBar({super.key, required this.timer, required this.stats});
 
   final FocusTimer timer;
+  final StatsController stats;
 
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: timer,
+      listenable: Listenable.merge([timer, stats]),
       builder: (context, _) {
         final running = timer.isRunning;
         final isFocus = timer.phase == FocusPhase.focus;
@@ -27,7 +30,7 @@ class FocusStatusBar extends StatelessWidget {
           bg = MaColors.selection;
           fg = MaColors.selectionText;
         }
-        final count = timer.completedFocusCount;
+        final count = stats.today.focusSessions;
         final every = timer.longRestEvery;
         final filled = (count > 0 && count % every == 0) ? every : count % every;
         return Container(
@@ -101,26 +104,44 @@ class FocusStatusBar extends StatelessWidget {
                 onPressed: timer.reset,
               ),
               const SizedBox(width: 10),
-              for (var i = 0; i < every; i++)
-                Container(
-                  width: 6,
-                  height: 6,
-                  margin: EdgeInsets.only(left: i == 0 ? 0 : 4),
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: i < filled ? MaColors.accent : MaColors.track,
+              Tooltip(
+                message: '今日の記録',
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(10),
+                  onTap: () => showStatsDialog(context, stats),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 6,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                      for (var i = 0; i < every; i++)
+                        Container(
+                          width: 6,
+                          height: 6,
+                          margin: EdgeInsets.only(left: i == 0 ? 0 : 4),
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: i < filled ? MaColors.accent : MaColors.track,
+                          ),
+                        ),
+                      if (count > 0) ...[
+                        const SizedBox(width: 8),
+                        Text(
+                          '今日 $count 回',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: MaColors.textMuted,
+                          ),
+                        ),
+                      ],
+                      ],
+                    ),
                   ),
                 ),
-              if (count > 0) ...[
-                const SizedBox(width: 8),
-                Text(
-                  '今日 $count 回',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: MaColors.textMuted,
-                  ),
-                ),
-              ],
+              ),
               const Spacer(),
               Text(
                 '読む → 指摘する → 整える',

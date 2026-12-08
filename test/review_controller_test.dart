@@ -145,4 +145,37 @@ void main() {
     expect(await c.oldContentOf('b.txt'), 'b\n');
     expect(await c.newContentOf('b.txt'), '');
   });
+
+  test('onReviewed counts newly reviewed files', () async {
+    final counts = <int>[];
+    c.onReviewed = counts.add;
+    await c.open(dir.path);
+    c.toggleReviewed('a.txt');
+    expect(counts, [1]);
+    c.toggleReviewed('a.txt');
+    expect(counts, [1]);
+    c.toggleReviewed('a.txt');
+    expect(counts, [1, 1]);
+    // a.txt is already reviewed, so nothing new.
+    c.select('a.txt');
+    c.markReviewedAndNext();
+    expect(counts, [1, 1]);
+    c.select('b.txt');
+    c.markReviewedAndNext();
+    expect(counts, [1, 1, 1]);
+    c.markAllGeneratedReviewed();
+    expect(counts, [1, 1, 1]);
+  });
+
+  test('markAllGeneratedReviewed reports newly marked count', () async {
+    write(dir, 'pubspec.lock', 'x\n');
+    write(dir, 'package-lock.json', 'y\n');
+    final counts = <int>[];
+    c.onReviewed = counts.add;
+    await c.open(dir.path);
+    c.markAllGeneratedReviewed();
+    expect(counts, [2]);
+    c.markAllGeneratedReviewed();
+    expect(counts, [2]);
+  });
 }

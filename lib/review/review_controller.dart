@@ -16,6 +16,9 @@ class ReviewController extends ChangeNotifier {
 
   final GitService _git;
 
+  /// Called with the number of files newly marked as reviewed.
+  void Function(int count)? onReviewed;
+
   String? _repoRoot;
   bool _isRepo = false;
   bool _isRefreshing = false;
@@ -267,17 +270,24 @@ class ReviewController extends ChangeNotifier {
       _reviewedHash.remove(path);
     } else {
       final h = _diffHashes[path];
-      if (h != null) _reviewedHash[path] = h;
+      if (h != null) {
+        _reviewedHash[path] = h;
+        onReviewed?.call(1);
+      }
     }
     notifyListeners();
   }
 
   void markAllGeneratedReviewed() {
+    var newly = 0;
     for (final c in _changes) {
       if (!isGeneratedPath(c.path)) continue;
       final h = _diffHashes[c.path];
-      if (h != null) _reviewedHash[c.path] = h;
+      if (h == null) continue;
+      if (!isReviewed(c.path)) newly++;
+      _reviewedHash[c.path] = h;
     }
+    if (newly > 0) onReviewed?.call(newly);
     notifyListeners();
   }
 
@@ -285,7 +295,11 @@ class ReviewController extends ChangeNotifier {
     final path = _selectedPath;
     if (path == null) return;
     final h = _diffHashes[path];
-    if (h != null) _reviewedHash[path] = h;
+    if (h != null) {
+      final already = isReviewed(path);
+      _reviewedHash[path] = h;
+      if (!already) onReviewed?.call(1);
+    }
     final index = _changes.indexWhere((c) => c.path == path);
     if (index >= 0) {
       for (var step = 1; step < _changes.length; step++) {

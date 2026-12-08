@@ -20,6 +20,7 @@ class FocusTimer extends ChangeNotifier {
     this.longRestDuration = const Duration(minutes: 15),
     this.longRestEvery = 4,
     this.onPhaseEnd,
+    this.onPhaseComplete,
     this._autoTick = true,
   })  : _now = now ?? DateTime.now {
     _remaining = focusDuration;
@@ -33,6 +34,9 @@ class FocusTimer extends ChangeNotifier {
   final int longRestEvery;
   final PhaseEndCallback? onPhaseEnd;
 
+  /// Called on natural phase end with the finished phase's full duration.
+  final void Function(FocusPhase finished, Duration duration)? onPhaseComplete;
+
   FocusPhase _phase = FocusPhase.focus;
   bool _isRunning = false;
   late Duration _remaining;
@@ -43,6 +47,7 @@ class FocusTimer extends ChangeNotifier {
   FocusPhase get phase => _phase;
   bool get isRunning => _isRunning;
   int get completedFocusCount => _completedFocusCount;
+  Duration get currentPhaseDuration => _durationOf(_phase);
 
   Duration _durationOf(FocusPhase p) => switch (p) {
         FocusPhase.focus => focusDuration,
@@ -134,7 +139,10 @@ class FocusTimer extends ChangeNotifier {
       _stopTicker();
     }
     notifyListeners();
-    if (natural) onPhaseEnd?.call(finished, next);
+    if (natural) {
+      onPhaseComplete?.call(finished, _durationOf(finished));
+      onPhaseEnd?.call(finished, next);
+    }
   }
 
   void _startTicker() {

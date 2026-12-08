@@ -4,15 +4,18 @@ import 'package:ma/focus/focus_timer.dart';
 void main() {
   late DateTime t;
   late List<(FocusPhase, FocusPhase)> ends;
+  late List<(FocusPhase, Duration)> completes;
   late FocusTimer timer;
 
   setUp(() {
     t = DateTime(2026);
     ends = [];
+    completes = [];
     timer = FocusTimer(
       now: () => t,
       autoTick: false,
       onPhaseEnd: (f, n) => ends.add((f, n)),
+      onPhaseComplete: (f, d) => completes.add((f, d)),
     );
   });
 
@@ -90,5 +93,14 @@ void main() {
     );
     expect(short.remainingLabel, '04:05');
     short.dispose();
+  });
+
+  test('onPhaseComplete reports the full duration on natural end only', () {
+    timer.start();
+    advance(const Duration(minutes: 25));
+    expect(completes, [(FocusPhase.focus, const Duration(minutes: 25))]);
+    expect(timer.currentPhaseDuration, const Duration(minutes: 5));
+    timer.skip();
+    expect(completes, hasLength(1));
   });
 }
