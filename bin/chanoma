@@ -1,0 +1,12 @@
+#!/bin/zsh
+# Open a folder in Chanoma: `chanoma` (current folder) or `chanoma <dir>`.
+set -e
+target="${1:-.}"
+if [[ ! -d "$target" ]]; then echo "chanoma: not a directory: $target" >&2; exit 1; fi
+dir="$(cd "$target" && pwd -P)"
+script_dir="${0:A:h}"
+for app in "/Applications/Chanoma.app" "$script_dir/../build/macos/Build/Products/Release/Chanoma.app" "$script_dir/../build/macos/Build/Products/Debug/Chanoma.app"; do
+  if [[ -d "$app" ]]; then open -n -a "$app" --args "$dir"; exit 0; fi
+done
+echo "chanoma: Chanoma.app not found. Run scripts/install.sh first." >&2
+exit 1

@@ -1,4 +1,4 @@
-// Draws the Haiken app icon (a raku tea bowl seen from the side) and writes
+// Draws the Chanoma app icon (a raku tea bowl seen from the side) and writes
 // every size into the macOS AppIcon set.
 //
 //   swift scripts/make_icon.swift [output-dir]

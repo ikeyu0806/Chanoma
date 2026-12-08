@@ -10,7 +10,7 @@ Future<void> notifyPhaseEnd(FocusPhase finished, FocusPhase next) async {
   await Future.wait([
     _run('osascript', [
       '-e',
-      'display notification "$escaped" with title "Haiken"',
+      'display notification "$escaped" with title "Chanoma"',
     ]),
     _run('afplay', ['/System/Library/Sounds/Glass.aiff']),
   ]);

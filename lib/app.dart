@@ -18,7 +18,7 @@ class MaApp extends StatelessWidget {
       child: ListenableBuilder(
         listenable: themeController,
         builder: (_, _) => MaterialApp(
-          title: 'Haiken',
+          title: 'Chanoma',
           debugShowCheckedModeBanner: false,
           theme: buildMaTheme(),
           home: WorkspaceScreen(initialFolder: initialFolder),

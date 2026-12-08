@@ -501,7 +501,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
                       child: Row(
                         children: [
                           Text(
-                            'HAIKEN',
+                            'CHANOMA',
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w500,
