@@ -67,6 +67,9 @@ class _EditorTabBarState extends State<EditorTabBar> {
       });
     }
     return Container(
+      // Full width: inside a Column the strip would otherwise shrink-wrap
+      // its tabs and sit centered.
+      width: double.infinity,
       height: kEditorTabBarHeight,
       decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: MaColors.border, width: 0.5)),
