@@ -1,0 +1,9 @@
+// Cloudflare Workers static site for chanoma.trace-effect.workers.dev.
+// Deploy with scripts/deploy_site.sh (after scripts/release.sh).
+{
+  "name": "chanoma",
+  "compatibility_date": "2026-12-03",
+  "assets": {
+    "directory": "./public"
+  }
+}

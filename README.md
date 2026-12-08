@@ -34,6 +34,25 @@ scripts/install.sh
 
 リリースビルドを `/Applications/Chanoma.app` に配置し、`chanoma` と `ma` コマンドをリンクします。旧名の `Ma.app` や `Haiken.app` があればゴミ箱へ移します。
 
+## 他の Mac に入れる
+
+紹介サイト <https://chanoma.trace-effect.workers.dev> から入れられます。
+
+```sh
+curl -fsSL https://chanoma.trace-effect.workers.dev/install.sh | bash
+```
+
+アプリを `/Applications` に入れ、`chanoma` コマンドを追加します。ダウンロードした zip は SHA-256 で検証します。もう一度実行すると最新版に更新されます。
+
+### サイトの更新（公開する側）
+
+```sh
+scripts/release.sh      # リリースビルド → site/public/download/Chanoma.zip
+scripts/deploy_site.sh  # Cloudflare Workers（静的サイト）へ公開
+```
+
+サイトの中身は `site/public`、インストール用スクリプトの元は `site/install.sh.in` です。zip は Cloudflare の上限（1 ファイル 25 MiB）を超えると `release.sh` が止まります。
+
 ## 使い方
 
 ```sh

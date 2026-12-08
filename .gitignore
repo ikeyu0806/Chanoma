@@ -46,3 +46,10 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Website build output (scripts/release.sh)
+/site/public/download/
+/site/public/install.sh
+/site/public/icon.png
+/site/public/favicon.png
+.wrangler/

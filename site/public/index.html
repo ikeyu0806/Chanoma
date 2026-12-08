@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>茶の間 Chanoma — AI が点てたコードを、一服しながら拝見する</title>
+  <meta name="description" content="Claude Code の隣に置く、読むことに特化した macOS のコードレビュー用ビューア。差分を落ち着いて読み、指摘をまとめて AI へ返せます。">
+  <meta property="og:title" content="茶の間 Chanoma">
+  <meta property="og:description" content="AI が点てたコードを、一服しながら拝見する。macOS 用のコードレビュー ビューア。">
+  <meta property="og:image" content="/shots/diff.jpg">
+  <meta name="theme-color" content="#F3EEE4">
+  <link rel="icon" href="/favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Zen+Kaku+Gothic+New:wght@400;500;700&family=Zen+Old+Mincho:wght@500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="bar">
+    <a class="brand" href="/">
+      <img src="/icon.png" alt="" width="32" height="32">
+      <span>茶の間 <small>Chanoma</small></span>
+    </a>
+    <nav>
+      <a href="#features">特長</a>
+      <a href="#flow">使い方</a>
+      <a href="#install">インストール</a>
+      <a href="https://github.com/ikeyu0806/Chanoma">GitHub</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="hero-text">
+        <p class="eyebrow">macOS のためのコードレビュー ビューア</p>
+        <h1>AI が点てたコードを、<br>一服しながら拝見する。</h1>
+        <p class="lead">
+          Claude Code の隣に置いて、変更を落ち着いて読むための場所です。
+          書くための機能は持たず、読む・指摘する・整えるに絞りました。
+        </p>
+        <div class="install-box" id="hero-install">
+          <code>curl -fsSL https://chanoma.trace-effect.workers.dev/install.sh | bash</code>
+          <button type="button" class="copy" data-copy="curl -fsSL https://chanoma.trace-effect.workers.dev/install.sh | bash">コピー</button>
+        </div>
+        <p class="meta">
+          無料 · macOS 12 以降 · Apple シリコン / Intel 両対応 ·
+          <a href="#install">ほかの入れ方</a>
+          <span class="version" data-version></span>
+        </p>
+      </div>
+      <div class="hero-mark" aria-hidden="true">
+        <span class="tategaki">茶の間</span>
+      </div>
+    </section>
+
+    <figure class="window">
+      <img src="/shots/diff.jpg" alt="茶の間の画面。左に変更ファイルの一覧、右に差分が表示されている" width="1421" height="800">
+    </figure>
+
+    <section class="concept">
+      <div class="concept-title">
+        <h2>名前のこと</h2>
+      </div>
+      <div class="concept-body">
+        <p>
+          茶の間は、家の中でいちばん人が集まり、お茶を飲みながらくつろぐ部屋です。
+          AI と一緒に開発する毎日のなかで、気負わずに戻ってこられる場所にしたい、という思いから名付けました。
+        </p>
+        <p>
+          レビューは、茶の湯の「拝見」に似ています。亭主（AI）が点てたものを、客（あなた）が手に取り、向きを変えながら細部まで眺める。
+          茶の間は、その拝見を暮らしのなかで、肩の力を抜いて続けるための部屋です。
+        </p>
+      </div>
+    </section>
+
+    <section id="features" class="features">
+      <h2>特長</h2>
+      <div class="grid">
+        <article>
+          <h3>差分を、読みやすく</h3>
+          <p>未コミットの変更も、コミットやブランチの範囲も。変更のない行は畳み、必要なときだけ広げます。左右に並べて比べることもできます。</p>
+        </article>
+        <article>
+          <h3>Markdown は整形して比べる</h3>
+          <p>README や設計メモは、生の記号ではなく整形した姿で、段落ごとの追加と削除を色分けして見られます。</p>
+        </article>
+        <article>
+          <h3>指摘は、まとめて AI へ</h3>
+          <p>気になる行にコメントを残し、⌘⇧C でまとめてコピー。そのまま Claude Code に貼り付けて直してもらえます。対応済みの印も付けられます。</p>
+        </article>
+        <article>
+          <h3>確認済みの印</h3>
+          <p>読み終えたファイルに印を付けて次へ。あとから内容が変わると印が自動で外れるので、見落としがありません。</p>
+        </article>
+        <article>
+          <h3>気をつけたい変更に目印</h3>
+          <p>秘密情報らしき文字列、消えたテスト、依存関係の変更など、慎重に見たい箇所に小さな印が付きます。</p>
+        </article>
+        <article>
+          <h3>Claude Code の作業メモ</h3>
+          <p>手元の Claude Code の記録から、どの依頼でそのファイルが変わったかを差分の隣に表示します。</p>
+        </article>
+        <article>
+          <h3>探す・試す</h3>
+          <p>⌘P でファイルをあいまい検索、⌘F で本文を検索、⌘R でプロジェクトのテストを実行できます。</p>
+        </article>
+        <article>
+          <h3>集中と休憩</h3>
+          <p>25 分の集中タイマーとやさしい休憩画面。メニューバーにも残り時間が出ます。今日の集中と確認の記録も見返せます。</p>
+        </article>
+        <article>
+          <h3>昼と夜、文字の大きさ</h3>
+          <p>時間に合わせて昼と夜の配色が切り替わります。本文の文字は ⌘＋ / ⌘− や画面下のボタンでいつでも調整できます。</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="screens">
+      <figure class="window">
+        <img src="/shots/markdown.jpg" alt="Markdown を整形して差分表示している画面" width="1421" height="800" loading="lazy">
+        <figcaption>Markdown は整形した姿のまま、段落ごとに比べられます。</figcaption>
+      </figure>
+      <figure class="window">
+        <img src="/shots/night.jpg" alt="夜の配色で差分を表示している画面" width="1421" height="800" loading="lazy">
+        <figcaption>日が落ちると、目にやさしい夜の配色に。</figcaption>
+      </figure>
+    </section>
+
+    <section id="flow" class="flow">
+      <h2>読む → 指摘する → 整える</h2>
+      <ol>
+        <li>
+          <span class="step">一</span>
+          <h3>読む</h3>
+          <p>ターミナルで <code>chanoma</code> と打つと、そのフォルダの変更が開きます。<kbd>j</kbd> / <kbd>k</kbd> でファイルを移り、読み終えたら <kbd>⌘⏎</kbd>。</p>
+        </li>
+        <li>
+          <span class="step">二</span>
+          <h3>指摘する</h3>
+          <p>気になる行をクリックしてコメント。よく使う言い回しはテンプレートから選べます。<kbd>⌘⇧C</kbd> でまとめてコピー。</p>
+        </li>
+        <li>
+          <span class="step">三</span>
+          <h3>整える</h3>
+          <p>Claude Code に貼り付けて直してもらう間に、一服。戻ってきたら、変わったところだけをもう一度。</p>
+        </li>
+      </ol>
+    </section>
+
+    <section id="install" class="install">
+      <h2>インストール</h2>
+      <div class="install-cols">
+        <div>
+          <h3>コマンドで入れる（おすすめ）</h3>
+          <p>ターミナルに貼り付けて実行します。もう一度実行すると最新版に更新されます。</p>
+          <div class="install-box">
+            <code>curl -fsSL https://chanoma.trace-effect.workers.dev/install.sh | bash</code>
+            <button type="button" class="copy" data-copy="curl -fsSL https://chanoma.trace-effect.workers.dev/install.sh | bash">コピー</button>
+          </div>
+          <ul class="notes">
+            <li>アプリを <code>/Applications</code> に入れ、<code>chanoma</code> コマンドを追加します。管理者権限は使いません。</li>
+            <li>ダウンロードしたファイルは SHA-256 で検証します。中身は <a href="/install.sh">install.sh</a> で確認できます。</li>
+          </ul>
+        </div>
+        <div>
+          <h3>zip をダウンロードする</h3>
+          <p><a class="button" href="/download/Chanoma.zip" download>Chanoma.zip をダウンロード</a></p>
+          <ol class="notes">
+            <li>zip を開き、<code>Chanoma.app</code> をアプリケーションフォルダへ移します。</li>
+            <li>Apple の公証を受けていない個人のアプリなので、初回は「開発元を確認できません」と表示されます。</li>
+            <li>「システム設定 → プライバシーとセキュリティ」の下にある「このまま開く」を押すと、以後は普通に開けます。</li>
+          </ol>
+        </div>
+      </div>
+      <div class="requirements">
+        <h3>動かすのに必要なもの</h3>
+        <ul>
+          <li>macOS 12 Monterey 以降（Apple シリコン / Intel）</li>
+          <li>git（未導入なら <code>xcode-select --install</code>）</li>
+          <li>Claude Code の作業メモ表示は、Claude Code を使っている場合のみ</li>
+        </ul>
+        <p class="privacy">茶の間は手元のファイルを読むだけで、外部への通信はしません。</p>
+        <details>
+          <summary>アンインストール</summary>
+          <div class="install-box small">
+            <code>rm -rf /Applications/Chanoma.app "$(command -v chanoma)"</code>
+            <button type="button" class="copy" data-copy='rm -rf /Applications/Chanoma.app "$(command -v chanoma)"'>コピー</button>
+          </div>
+          <p>設定やレビューの記録を消す場合は <code>~/Library/Application Support/dev.ikeyu.ma</code> も削除します。</p>
+        </details>
+      </div>
+    </section>
+
+    <section class="keys">
+      <h2>よく使うキー</h2>
+      <dl>
+        <div><dt><kbd>j</kbd> <kbd>k</kbd></dt><dd>次・前のファイル</dd></div>
+        <div><dt><kbd>⌘⏎</kbd></dt><dd>確認済みにして次へ</dd></div>
+        <div><dt><kbd>⌘⇧C</kbd></dt><dd>指摘を AI へコピー</dd></div>
+        <div><dt><kbd>⌘⇧S</kbd></dt><dd>レビューのまとめ</dd></div>
+        <div><dt><kbd>⌘⇧D</kbd></dt><dd>左右並びの差分</dd></div>
+        <div><dt><kbd>⌘P</kbd></dt><dd>ファイルを開く</dd></div>
+        <div><dt><kbd>⌘F</kbd></dt><dd>本文を検索</dd></div>
+        <div><dt><kbd>⌘R</kbd></dt><dd>テストを実行</dd></div>
+        <div><dt><kbd>⌘T</kbd></dt><dd>集中タイマー</dd></div>
+        <div><dt><kbd>⌘＋</kbd> <kbd>⌘−</kbd></dt><dd>文字の大きさ</dd></div>
+      </dl>
+    </section>
+  </main>
+
+  <footer>
+    <p>茶の間 Chanoma · 個人で作っているアプリです · <a href="https://github.com/ikeyu0806/Chanoma">GitHub</a></p>
+    <p class="credits">フォント: Zen Kaku Gothic New、JetBrains Mono（SIL Open Font License）</p>
+  </footer>
+
+  <script>
+    document.querySelectorAll('.copy').forEach((b) => {
+      b.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(b.dataset.copy);
+          b.textContent = 'コピーしました';
+        } catch {
+          b.textContent = '選択してコピーしてください';
+        }
+        setTimeout(() => (b.textContent = 'コピー'), 1600);
+      });
+    });
+    fetch('/download/version.json')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((v) => {
+        if (!v) return;
+        const mb = (v.size / 1024 / 1024).toFixed(0);
+        document.querySelectorAll('[data-version]').forEach((el) => {
+          el.textContent = ` · v${v.version}（${mb} MB）`;
+        });
+      })
+      .catch(() => {});
+  </script>
+</body>
+</html>

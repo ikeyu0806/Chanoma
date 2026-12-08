@@ -1,0 +1,84 @@
+#!/bin/bash
+# Installs Chanoma (茶の間) on this Mac.
+#
+#   curl -fsSL @SITE_URL@/install.sh | bash
+#
+# Downloads the app, checks its SHA-256, puts it in /Applications (or
+# ~/Applications when that is not writable) and adds a `chanoma` command.
+# Nothing needs sudo. Run it again to update. CHANOMA_APPS_DIR and
+# CHANOMA_BIN_DIR choose other install folders.
+set -euo pipefail
+
+SITE_URL="${CHANOMA_SITE_URL:-@SITE_URL@}"
+ZIP_URL="$SITE_URL/download/Chanoma.zip"
+SUM_URL="$SITE_URL/download/Chanoma.zip.sha256"
+
+say() { printf '\033[38;5;101m茶の間\033[0m %s\n' "$*"; }
+fail() { printf '茶の間: %s\n' "$*" >&2; exit 1; }
+
+[[ "$(uname -s)" == "Darwin" ]] || fail "macOS でのみ使えます。"
+major="$(sw_vers -productVersion | cut -d. -f1)"
+(( major >= 12 )) || fail "macOS 12 以降が必要です（この Mac は $(sw_vers -productVersion)）。"
+
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+
+say "ダウンロードしています…"
+curl -fsSL "$ZIP_URL" -o "$tmp/Chanoma.zip" || fail "ダウンロードに失敗しました: $ZIP_URL"
+expected="$(curl -fsSL "$SUM_URL" | awk '{print $1}')" || fail "チェックサムを取得できませんでした。"
+actual="$(shasum -a 256 "$tmp/Chanoma.zip" | awk '{print $1}')"
+[[ -n "$expected" && "$expected" == "$actual" ]] || fail "ダウンロードしたファイルが壊れています（SHA-256 が一致しません）。"
+
+ditto -x -k "$tmp/Chanoma.zip" "$tmp/x"
+[[ -d "$tmp/x/Chanoma.app" ]] || fail "zip に Chanoma.app が入っていません。"
+
+if [[ -n "${CHANOMA_APPS_DIR:-}" ]]; then
+  apps_dir="$CHANOMA_APPS_DIR"
+  mkdir -p "$apps_dir"
+elif [[ -w /Applications ]]; then
+  apps_dir=/Applications
+else
+  apps_dir="$HOME/Applications"
+  mkdir -p "$apps_dir"
+fi
+app="$apps_dir/Chanoma.app"
+
+# Quit a running copy so it can be replaced.
+[[ -z "${CHANOMA_APPS_DIR:-}" ]] && { osascript -e 'tell application id "dev.ikeyu.ma" to quit' >/dev/null 2>&1 || true; }
+
+rm -rf "$app"
+ditto "$tmp/x/Chanoma.app" "$app"
+xattr -dr com.apple.quarantine "$app" 2>/dev/null || true
+say "$app に入れました。"
+
+# The `chanoma` command: open a folder with `chanoma` or `chanoma <dir>`.
+bin_dir="${CHANOMA_BIN_DIR:-}"
+[[ -n "$bin_dir" ]] && mkdir -p "$bin_dir"
+[[ -z "$bin_dir" ]] && for d in /opt/homebrew/bin /usr/local/bin; do
+  if [[ -d "$d" && -w "$d" ]]; then bin_dir="$d"; break; fi
+done
+if [[ -z "$bin_dir" ]]; then
+  bin_dir="$HOME/.local/bin"
+  mkdir -p "$bin_dir"
+fi
+# Remove first: an existing `chanoma` may be a symlink into a checkout.
+rm -f "$bin_dir/chanoma"
+cat > "$bin_dir/chanoma" <<EOF
+#!/bin/zsh
+# Open a folder in Chanoma: \`chanoma\` (current folder) or \`chanoma <dir>\`.
+target="\${1:-.}"
+if [[ ! -d "\$target" ]]; then echo "chanoma: not a directory: \$target" >&2; exit 1; fi
+exec open -n -a "$app" --args "\$(cd "\$target" && pwd -P)"
+EOF
+chmod +x "$bin_dir/chanoma"
+say "chanoma コマンドを $bin_dir に入れました。"
+
+case ":$PATH:" in
+  *":$bin_dir:"*) ;;
+  *) say "PATH に $bin_dir を追加してください: echo 'export PATH=\"$bin_dir:\$PATH\"' >> ~/.zshrc" ;;
+esac
+
+command -v git >/dev/null 2>&1 && git --version >/dev/null 2>&1 \
+  || say "変更の表示には git が必要です。xcode-select --install で入れられます。"
+
+say "完了です。ターミナルでフォルダに移動して chanoma と打つと開きます。"
