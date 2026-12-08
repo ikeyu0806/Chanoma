@@ -9,6 +9,9 @@ import '../highlight/language_detector.dart';
 import '../review/comment_progress.dart';
 import '../review/comment_store.dart';
 import '../review/review_comment.dart';
+import '../search/find_controller.dart';
+import '../search/find_scroll.dart';
+import '../search/highlight_spans.dart';
 import '../theme/ma_colors.dart';
 import '../theme/ma_theme.dart';
 import 'comment_widgets.dart';
@@ -29,6 +32,7 @@ class DiffView extends StatefulWidget {
     this.onResolved,
     this.templates = const [],
     this.onEditTemplates,
+    this.find,
   });
 
   final ParsedDiff diff;
@@ -52,6 +56,7 @@ class DiffView extends StatefulWidget {
   final void Function(String id, bool resolved)? onResolved;
   final List<String> templates;
   final VoidCallback? onEditTemplates;
+  final FindController? find;
 
   static CommentState _defaultStateOf(ReviewComment c) =>
       commentStateOf(c, null);
@@ -134,16 +139,56 @@ class _DiffViewState extends State<DiffView> {
   bool _linesLoaded = false;
   bool _linesLoading = false;
   int _loadGen = 0;
+  final ScrollController _scroll = ScrollController();
+  final GlobalKey _currentKey = GlobalKey();
+  int _matchTotal = 0;
+  int _currentRow = -1;
+  String _lastQuery = '';
+  int _lastIndex = 0;
+  bool _pendingScroll = false;
 
   @override
   void initState() {
     super.initState();
     _build();
+    widget.find?.addListener(_onFind);
+    _lastQuery = widget.find?.query ?? '';
+    _lastIndex = widget.find?.currentIndex ?? 0;
+  }
+
+  @override
+  void dispose() {
+    widget.find?.removeListener(_onFind);
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _onFind() {
+    final find = widget.find!;
+    if (find.query != _lastQuery || find.currentIndex != _lastIndex) {
+      _pendingScroll = true;
+    }
+    _lastQuery = find.query;
+    _lastIndex = find.currentIndex;
+    setState(() {});
+  }
+
+  void _reportMatchCount(int count) {
+    _matchTotal = count;
+    final find = widget.find;
+    if (find == null || find.matchCount == count) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && widget.find == find) find.setMatchCount(_matchTotal);
+    });
   }
 
   @override
   void didUpdateWidget(DiffView oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.find != widget.find) {
+      oldWidget.find?.removeListener(_onFind);
+      widget.find?.addListener(_onFind);
+    }
     if (oldWidget.diff != widget.diff || oldWidget.path != widget.path) {
       _build();
     }
@@ -428,6 +473,24 @@ class _DiffViewState extends State<DiffView> {
         math.max(_maxNumber, _fileLines?.length ?? 0).toString().length * 8.0 +
             16;
     var pairIndex = 0;
+    final query = widget.find?.query ?? '';
+    final currentMatch = widget.find?.currentIndex ?? 0;
+    var matchCounter = 0;
+    _currentRow = -1;
+
+    // Highlights [spans] for the query; tracks the global match numbering and
+    // whether the current match sits in the row about to be added.
+    List<TextSpan> highlight(List<TextSpan> spans) {
+      if (query.isEmpty) return spans;
+      final ranges = <(int, int, bool)>[];
+      for (final (start, end) in findMatches(spansText(spans), query)) {
+        final isCurrent = matchCounter == currentMatch;
+        if (isCurrent) _currentRow = rows.length;
+        ranges.add((start, end, isCurrent));
+        matchCounter++;
+      }
+      return applyHighlights(spans, ranges);
+    }
 
     void addAnchored(_Anchor anchor, DiffLine line) {
       seen.add(anchor);
@@ -441,8 +504,20 @@ class _DiffViewState extends State<DiffView> {
 
     void addLines(List<DiffLine> lines, List<List<TextSpan>> spans) {
       if (widget.sideBySide) {
-        for (final pair in _pairsOf(lines, spans)) {
+        for (final rawPair in _pairsOf(lines, spans)) {
           final index = pairIndex++;
+          final pair = query.isEmpty
+              ? rawPair
+              : _Pair(
+                  rawPair.left,
+                  rawPair.leftSpans == null
+                      ? null
+                      : highlight(rawPair.leftSpans!),
+                  rawPair.right,
+                  rawPair.rightSpans == null
+                      ? null
+                      : highlight(rawPair.rightSpans!),
+                );
           rows.add((_) => _SplitRow(
                 key: Key('pair-row-$index'),
                 pair: pair,
@@ -461,7 +536,7 @@ class _DiffViewState extends State<DiffView> {
       }
       for (var i = 0; i < lines.length; i++) {
         final line = lines[i];
-        final spans0 = spans[i];
+        final spans0 = highlight(spans[i]);
         final anchor = _anchorOf(line);
         rows.add((_) => _DiffLineRow(
               line: line,
@@ -516,6 +591,12 @@ class _DiffViewState extends State<DiffView> {
         rows.add((_) => _commentWidget(c));
       }
     }
+    _reportMatchCount(matchCounter);
+    final currentRow = _currentRow;
+    if (currentRow >= 0) {
+      final inner = rows[currentRow];
+      rows[currentRow] = (c) => KeyedSubtree(key: _currentKey, child: inner(c));
+    }
     return rows;
   }
 
@@ -535,6 +616,7 @@ class _DiffViewState extends State<DiffView> {
   @override
   Widget build(BuildContext context) {
     if (widget.collapsedByDefault && !_revealed) {
+      _reportMatchCount(0);
       return EmptyState(
         title: '生成されたファイルです',
         message:
@@ -554,9 +636,16 @@ class _DiffViewState extends State<DiffView> {
         if (noLines && rows.isEmpty) {
           return EmptyState(title: message);
         }
+        if (_pendingScroll) {
+          _pendingScroll = false;
+          if (_currentRow >= 0) {
+            scrollToFindMatch(_scroll, _currentRow, _currentKey);
+          }
+        }
         final itemCount = rows.length + (noLines ? 1 : 0);
         return SelectionArea(
           child: ListView.builder(
+            controller: _scroll,
             padding: const EdgeInsets.only(bottom: 24),
             itemCount: itemCount,
             itemBuilder: (context, i) {

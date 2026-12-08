@@ -24,4 +24,6 @@ abstract final class MaColors {
   static const Color warningBg = Color(0xFFF6EADB);
   static const Color type = Color(0xFF535A68);
   static const Color number = Color(0xFF5A6E4B);
+  static const Color searchHit = Color(0xFFE9DCB8);
+  static const Color searchCurrent = Color(0xFFD6BE8A);
 }
