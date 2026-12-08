@@ -35,7 +35,10 @@ class _CodeViewState extends State<CodeView> {
   void _highlight() {
     _lines = codeHighlighter.highlightLines(
       widget.code,
-      languageForPath(widget.path),
+      languageForFile(
+        widget.path,
+        firstLine: widget.code.split('\n').first,
+      ),
       base: codeTextStyle(),
     );
   }

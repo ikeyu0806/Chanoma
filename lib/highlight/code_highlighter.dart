@@ -1,5 +1,24 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:re_highlight/languages/bash.dart';
+import 'package:re_highlight/languages/c.dart';
+import 'package:re_highlight/languages/cmake.dart';
+import 'package:re_highlight/languages/cpp.dart';
+import 'package:re_highlight/languages/csharp.dart';
+import 'package:re_highlight/languages/diff.dart';
+import 'package:re_highlight/languages/dockerfile.dart';
+import 'package:re_highlight/languages/gradle.dart';
+import 'package:re_highlight/languages/graphql.dart';
+import 'package:re_highlight/languages/ini.dart';
+import 'package:re_highlight/languages/java.dart';
+import 'package:re_highlight/languages/less.dart';
+import 'package:re_highlight/languages/lua.dart';
+import 'package:re_highlight/languages/makefile.dart';
+import 'package:re_highlight/languages/objectivec.dart';
+import 'package:re_highlight/languages/php.dart';
+import 'package:re_highlight/languages/properties.dart';
+import 'package:re_highlight/languages/protobuf.dart';
+import 'package:re_highlight/languages/ruby.dart';
+import 'package:re_highlight/languages/scss.dart';
 import 'package:re_highlight/languages/css.dart';
 import 'package:re_highlight/languages/dart.dart';
 import 'package:re_highlight/languages/go.dart';
@@ -38,10 +57,32 @@ class CodeHighlighter {
       'sql': langSql,
       'css': langCss,
       'xml': langXml,
+      'c': langC,
+      'cmake': langCmake,
+      'cpp': langCpp,
+      'csharp': langCsharp,
+      'diff': langDiff,
+      'dockerfile': langDockerfile,
+      'gradle': langGradle,
+      'graphql': langGraphql,
+      'ini': langIni,
+      'java': langJava,
+      'less': langLess,
+      'lua': langLua,
+      'makefile': langMakefile,
+      'objectivec': langObjectivec,
+      'php': langPhp,
+      'properties': langProperties,
+      'protobuf': langProtobuf,
+      'ruby': langRuby,
+      'scss': langScss,
     });
   }
 
   final Highlight _highlight = Highlight();
+
+  /// Whether [language] is registered for highlighting.
+  bool supports(String language) => _highlight.getLanguage(language) != null;
 
   List<List<TextSpan>> highlightLines(
     String code,

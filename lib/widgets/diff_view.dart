@@ -84,7 +84,10 @@ class _DiffViewState extends State<DiffView> {
   }
 
   void _build() {
-    final language = languageForPath(widget.path);
+    final language = languageForFile(
+      widget.path,
+      firstLine: _firstNewLine(widget.diff),
+    );
     final hunks = <_HunkData>[];
     var maxNumber = 0;
     for (final hunk in widget.diff.hunks) {
@@ -421,4 +424,13 @@ class _DiffLineRowState extends State<_DiffLineRow> {
       ),
     );
   }
+}
+
+/// The new file's first line, when the diff shows it (for `#!` detection).
+String? _firstNewLine(ParsedDiff diff) {
+  if (diff.hunks.isEmpty) return null;
+  for (final line in diff.hunks.first.lines) {
+    if (line.newNumber == 1) return line.text;
+  }
+  return null;
 }
