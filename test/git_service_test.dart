@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ma/git/changed_file.dart';
 import 'package:ma/git/diff_parser.dart';
 import 'package:ma/git/git_service.dart';
+import 'package:ma/git/review_range.dart';
 import 'package:path/path.dart' as p;
 
 void git(Directory dir, List<String> args) {
@@ -73,5 +74,73 @@ void main() {
     final changes = await service.changedFiles(root);
     expect(changes.single.kind, ChangeKind.untracked);
     expect(changes.single.path, 'x.txt');
+  });
+
+  group('review ranges', () {
+    const emptyTree = '4b825dc642cb6eb9a060e54bf8d69288fbee4904';
+
+    Future<String> twoCommits() async {
+      git(dir, ['init', '-q', '-b', 'main']);
+      write(dir, 'a.txt', 'a1\n');
+      write(dir, 'b.txt', 'b1\n');
+      git(dir, ['add', '.']);
+      git(dir, ['commit', '-q', '-m', 'first']);
+      write(dir, 'a.txt', 'a1\na2\n');
+      git(dir, ['commit', '-q', '-am', 'second']);
+      return (await service.repoRoot(dir.path))!;
+    }
+
+    test('changedFilesSince', () async {
+      final root = await twoCommits();
+      write(dir, 'b.txt', 'b1\nb2\n');
+      write(dir, 'new.txt', 'n\n');
+      final base = (await service.resolveBase(
+          root, const ReviewRange.lastCommits(1)))!;
+      expect(base, isNot(emptyTree));
+      final changes = await service.changedFilesSince(root, base);
+      final byPath = {for (final c in changes) c.path: c};
+      expect(byPath.keys.toList(), ['a.txt', 'b.txt', 'new.txt']);
+      expect(byPath['new.txt']!.kind, ChangeKind.untracked);
+
+      final head = await service.changedFilesSince(root, 'HEAD');
+      expect(head.map((c) => c.path), ['b.txt', 'new.txt']);
+
+      final d = parseUnifiedDiff(await service.diffFor(
+          root, byPath['a.txt']!,
+          hasHead: true, base: base));
+      expect(d.additions, 1);
+    });
+
+    test('resolveBase', () async {
+      final root = await twoCommits();
+      expect(await service.resolveBase(root, const ReviewRange.uncommitted()),
+          'HEAD');
+      expect(await service.resolveBase(root, const ReviewRange.lastCommits(5)),
+          emptyTree);
+      git(dir, ['checkout', '-q', '-b', 'feature']);
+      write(dir, 'f.txt', 'f\n');
+      git(dir, ['add', '.']);
+      git(dir, ['commit', '-q', '-m', 'feat']);
+      final mb = Process.runSync('git', ['merge-base', 'HEAD', 'main'],
+              workingDirectory: dir.path)
+          .stdout
+          .toString()
+          .trim();
+      expect(await service.resolveBase(root, const ReviewRange.sinceBranch('main')),
+          mb);
+      expect(
+          await service.resolveBase(root, const ReviewRange.sinceBranch('nope')),
+          isNull);
+      expect(await service.defaultBranchCandidates(root), ['main']);
+      final commits = await service.commitsInRange(root, mb);
+      expect(commits.map((c) => c.subject), ['feat']);
+      final all = await service.commitsInRange(root, emptyTree);
+      expect(all.map((c) => c.subject), ['feat', 'second', 'first']);
+    });
+
+    test('defaultBranchCandidates excludes current', () async {
+      final root = await twoCommits();
+      expect(await service.defaultBranchCandidates(root), isEmpty);
+    });
   });
 }
