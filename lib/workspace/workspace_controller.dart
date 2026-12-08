@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
+import '../search/file_index.dart';
 import 'file_node.dart';
 import 'file_tree_loader.dart';
 
@@ -17,6 +18,7 @@ class WorkspaceController extends ChangeNotifier {
 
   final Map<String, List<FileNode>> _children = {};
   final Set<String> _expanded = {};
+  List<String>? _allFiles;
 
   String? get rootPath => _rootPath;
   String? get selectedPath => _selectedPath;
@@ -27,6 +29,7 @@ class WorkspaceController extends ChangeNotifier {
   Future<void> openFolder(String path) async {
     _requestId++;
     _rootPath = path;
+    _allFiles = null;
     _children.clear();
     _expanded.clear();
     _selectedPath = null;
@@ -37,6 +40,34 @@ class WorkspaceController extends ChangeNotifier {
     if (_rootPath != path) return;
     _children[path] = children;
     notifyListeners();
+  }
+
+  /// Every file under the root (repo-relative), loaded lazily and cached.
+  Future<List<String>> allFiles() async {
+    final cached = _allFiles;
+    if (cached != null) return cached;
+    final root = _rootPath;
+    if (root == null) return const [];
+    final files = await listAllFiles(root);
+    if (_rootPath != root) return files;
+    return _allFiles ??= files;
+  }
+
+  /// Expands every ancestor directory of [absolutePath] and selects it.
+  Future<void> revealFile(String absolutePath) async {
+    final root = _rootPath;
+    if (root == null) return;
+    final dirs = <String>[];
+    var dir = p.dirname(absolutePath);
+    while (dir != root && p.isWithin(root, dir)) {
+      dirs.add(dir);
+      dir = p.dirname(dir);
+    }
+    for (final d in dirs.reversed) {
+      if (_rootPath != root) return;
+      if (!_expanded.contains(d)) await toggleDirectory(d);
+    }
+    await selectFile(absolutePath);
   }
 
   bool isExpanded(String dirPath) => _expanded.contains(dirPath);
@@ -112,6 +143,7 @@ class WorkspaceController extends ChangeNotifier {
   Future<void> refreshTree() async {
     final root = _rootPath;
     if (root == null) return;
+    _allFiles = null;
     final dirs = _children.keys.toList();
     final results = <String, List<FileNode>>{};
     for (final dir in dirs) {

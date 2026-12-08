@@ -61,4 +61,26 @@ void main() {
     expect(c.relativePath(p.join(dir.path, 'sub', 'child.txt')),
         p.join('sub', 'child.txt'));
   });
+
+  test('revealFile expands ancestors and selects', () async {
+    await c.openFolder(dir.path);
+    final deep = p.join(dir.path, 'sub', 'deep');
+    Directory(deep).createSync();
+    File(p.join(deep, 'x.txt')).writeAsStringSync('x');
+    await c.refreshTree();
+    await c.revealFile(p.join(deep, 'x.txt'));
+    expect(c.isExpanded(p.join(dir.path, 'sub')), isTrue);
+    expect(c.isExpanded(deep), isTrue);
+    expect(c.selectedPath, p.join(deep, 'x.txt'));
+    expect(c.visibleRows().any((r) => r.node.name == 'x.txt'), isTrue);
+  });
+
+  test('allFiles is cached until refreshTree', () async {
+    await c.openFolder(dir.path);
+    expect(await c.allFiles(), contains('sub/child.txt'));
+    File(p.join(dir.path, 'new.txt')).writeAsStringSync('n');
+    expect(await c.allFiles(), isNot(contains('new.txt')));
+    await c.refreshTree();
+    expect(await c.allFiles(), contains('new.txt'));
+  });
 }
