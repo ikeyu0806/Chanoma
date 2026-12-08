@@ -9,7 +9,7 @@ void main() {
       themeController: ThemeController(autoTick: false, mode: MaThemeMode.day),
     ));
     expect(find.text('フォルダを開く'), findsWidgets);
-    expect(find.text('MA'), findsOneWidget);
+    expect(find.text('HAIKEN'), findsOneWidget);
     // The content card must take real space (regression: a Stack with only
     // positioned children collapsed it to zero size).
     final size = tester.getSize(find.byType(EmptyState));

@@ -31,11 +31,11 @@ class MainFlutterWindow: NSWindow {
       title: "開始 / 一時停止", action: #selector(toggleTimer), keyEquivalent: "")
     toggle.target = self
     menu.addItem(toggle)
-    let show = NSMenuItem(title: "Maを表示", action: #selector(showWindow), keyEquivalent: "")
+    let show = NSMenuItem(title: "Haikenを表示", action: #selector(showWindow), keyEquivalent: "")
     show.target = self
     menu.addItem(show)
     menu.addItem(NSMenuItem.separator())
-    let quit = NSMenuItem(title: "Maを終了", action: #selector(quitApp), keyEquivalent: "")
+    let quit = NSMenuItem(title: "Haikenを終了", action: #selector(quitApp), keyEquivalent: "")
     quit.target = self
     menu.addItem(quit)
     item.menu = menu

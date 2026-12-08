@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-/// A complete set of Ma colors. [day] is the original light palette.
+/// A complete set of Haiken colors. [day] is the original light palette.
 class MaPalette {
   const MaPalette({
     required this.brightness,
