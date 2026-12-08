@@ -15,6 +15,7 @@ import '../git/diff_parser.dart';
 import '../highlight/language_detector.dart';
 import '../git/git_service.dart';
 import '../persistence/app_state_store.dart';
+import '../platform/menu_bar.dart';
 import '../review/comment_progress.dart';
 import '../review/comment_store.dart';
 import '../review/comment_templates.dart';
@@ -26,6 +27,7 @@ import '../review/review_summary.dart';
 import '../review/risk_detector.dart';
 import '../review/workspace_watcher.dart';
 import '../search/find_controller.dart';
+import '../stats/daily_stats.dart';
 import '../theme/ma_theme_scope.dart';
 import '../theme/theme_controller.dart';
 import '../tests/test_command.dart';
@@ -44,6 +46,7 @@ import '../widgets/markdown_view.dart';
 import '../widgets/quick_open_dialog.dart';
 import '../widgets/review_summary_dialog.dart';
 import '../widgets/risk_chips.dart';
+import '../widgets/stats_dialog.dart';
 import '../widgets/template_editor_dialog.dart';
 import '../widgets/rest_overlay.dart';
 import '../widgets/test_command_dialog.dart';
@@ -80,8 +83,13 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
   bool _mdDiffRendered = true;
   String? _lastSelectedPath;
   String? _lastReviewPath;
+  final StatsController _stats = StatsController();
+  final MenuBarBridge _menuBar = MenuBarBridge();
   late final FocusTimer _timer = FocusTimer(
     onPhaseEnd: (f, n) => unawaited(notifyPhaseEnd(f, n)),
+    onPhaseComplete: (f, d) {
+      if (f == FocusPhase.focus) _stats.recordFocus(d);
+    },
   );
   final FindController _find = FindController();
   final TestRunner _tests = TestRunner();
@@ -96,11 +104,14 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
   void initState() {
     super.initState();
     _workspace = WorkspaceController();
-    _review = ReviewController();
+    _review = ReviewController()..onReviewed = _stats.recordReviewed;
     _watcher = WorkspaceWatcher();
     _review.addListener(_scheduleSave);
     _comments.addListener(_scheduleSave);
     _timer.addListener(_onTimerChange);
+    unawaited(_stats.load());
+    _menuBar.setToggleHandler(_timer.toggle);
+    _updateMenuBar();
     unawaited(_stateStore.loadSideBySide().then((v) {
       if (mounted && v != _sideBySide) setState(() => _sideBySide = v);
     }));
@@ -124,7 +135,21 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     if (await Directory(last).exists() && mounted) await _loadFolder(last);
   }
 
+  void _updateMenuBar() {
+    unawaited(
+      _menuBar.setTitle(
+        menuBarTitle(
+          _timer.phase,
+          _timer.isRunning,
+          _timer.remaining,
+          _timer.currentPhaseDuration,
+        ),
+      ),
+    );
+  }
+
   void _onTimerChange() {
+    _updateMenuBar();
     if (_timer.phase != _lastPhase) {
       _lastPhase = _timer.phase;
       if (_restOverlayDismissed) setState(() => _restOverlayDismissed = false);
@@ -161,6 +186,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     _comments.removeListener(_scheduleSave);
     _timer.removeListener(_onTimerChange);
     _timer.dispose();
+    _stats.dispose();
     _find.dispose();
     _tests.dispose();
     if (_saveTimer?.isActive ?? false) _saveNow();
@@ -345,6 +371,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     final n = unsent.length;
     await Clipboard.setData(ClipboardData(text: buildReviewPrompt(unsent)));
     _comments.markSent([for (final c in unsent) c.id], _review.diffHashOf);
+    _stats.recordCommentsSent(n);
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(
@@ -374,7 +401,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
         risksOf: _review.risksOf,
         comments: _comments.all,
         stateOf: _commentState,
-        focusSessions: _timer.completedFocusCount,
+        focusSessions: _stats.today.focusSessions,
       ),
     );
   }
@@ -426,6 +453,8 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
             _showSummary,
         const SingleActivator(LogicalKeyboardKey.keyD, meta: true, shift: true):
             _toggleSideBySide,
+        const SingleActivator(LogicalKeyboardKey.keyY, meta: true, shift: true):
+            () => showStatsDialog(context, _stats),
         const SingleActivator(LogicalKeyboardKey.enter, meta: true): () {
           if (_mode == _Mode.changes && !_textFieldFocused()) {
             _review.markReviewedAndNext();
@@ -658,7 +687,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
                         ),
                       ),
                     ),
-                    FocusStatusBar(timer: _timer),
+                    FocusStatusBar(timer: _timer, stats: _stats),
                   ],
                 ),
               );

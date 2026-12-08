@@ -2,6 +2,9 @@ import Cocoa
 import FlutterMacOS
 
 class MainFlutterWindow: NSWindow {
+  private var statusItem: NSStatusItem?
+  private var channel: FlutterMethodChannel?
+
   override func awakeFromNib() {
     let project = FlutterDartProject()
     // Pass launch arguments (e.g. a folder path) through to Dart's main().
@@ -13,6 +16,57 @@ class MainFlutterWindow: NSWindow {
 
     RegisterGeneratedPlugins(registry: flutterViewController)
 
+    setUpMenuBar(flutterViewController)
+
     super.awakeFromNib()
+  }
+
+  private func setUpMenuBar(_ flutterViewController: FlutterViewController) {
+    let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+    item.button?.title = "間"
+    item.button?.font = NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .regular)
+
+    let menu = NSMenu()
+    let toggle = NSMenuItem(
+      title: "開始 / 一時停止", action: #selector(toggleTimer), keyEquivalent: "")
+    toggle.target = self
+    menu.addItem(toggle)
+    let show = NSMenuItem(title: "Maを表示", action: #selector(showWindow), keyEquivalent: "")
+    show.target = self
+    menu.addItem(show)
+    menu.addItem(NSMenuItem.separator())
+    let quit = NSMenuItem(title: "Maを終了", action: #selector(quitApp), keyEquivalent: "")
+    quit.target = self
+    menu.addItem(quit)
+    item.menu = menu
+    statusItem = item
+
+    let channel = FlutterMethodChannel(
+      name: "dev.ikeyu.ma/menubar",
+      binaryMessenger: flutterViewController.engine.binaryMessenger)
+    channel.setMethodCallHandler { [weak self] call, result in
+      if call.method == "setTitle", let title = call.arguments as? String {
+        DispatchQueue.main.async {
+          self?.statusItem?.button?.title = title
+          result(nil)
+        }
+      } else {
+        result(FlutterMethodNotImplemented)
+      }
+    }
+    self.channel = channel
+  }
+
+  @objc private func toggleTimer() {
+    channel?.invokeMethod("toggleTimer", arguments: nil)
+  }
+
+  @objc private func showWindow() {
+    NSApp.activate(ignoringOtherApps: true)
+    self.makeKeyAndOrderFront(nil)
+  }
+
+  @objc private func quitApp() {
+    NSApp.terminate(nil)
   }
 }
