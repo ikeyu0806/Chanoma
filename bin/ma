@@ -1,0 +1,12 @@
+#!/bin/zsh
+# Open a folder in Ma: `ma` (current folder) or `ma <dir>`.
+set -e
+target="${1:-.}"
+if [[ ! -d "$target" ]]; then echo "ma: not a directory: $target" >&2; exit 1; fi
+dir="$(cd "$target" && pwd -P)"
+script_dir="${0:A:h}"
+for app in "/Applications/Ma.app" "$script_dir/../build/macos/Build/Products/Release/Ma.app" "$script_dir/../build/macos/Build/Products/Debug/Ma.app"; do
+  if [[ -d "$app" ]]; then open -n -a "$app" --args "$dir"; exit 0; fi
+done
+echo "ma: Ma.app not found. Run scripts/install.sh first." >&2
+exit 1
