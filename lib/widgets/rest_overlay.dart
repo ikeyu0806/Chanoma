@@ -2,13 +2,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../focus/focus_timer.dart';
 import '../theme/ma_colors.dart';
+import '../theme/ma_theme.dart';
+import 'zen/ink_mountains.dart';
 
 class RestOverlay extends StatelessWidget {
-  const RestOverlay({
-    super.key,
-    required this.timer,
-    required this.onDismiss,
-  });
+  const RestOverlay({super.key, required this.timer, required this.onDismiss});
 
   final FocusTimer timer;
   final VoidCallback onDismiss;
@@ -18,65 +16,69 @@ class RestOverlay extends StatelessWidget {
     return ListenableBuilder(
       listenable: timer,
       builder: (context, _) {
-        return Container(
-          color: MaColors.background.withValues(alpha: 0.88),
-          alignment: Alignment.center,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.spa_outlined, size: 28, color: MaColors.accent),
-              const SizedBox(height: 12),
-              Text(
-                'Time for a ${focusPhaseLabel(timer.phase)}',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w500,
-                  color: MaColors.text,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'Look away from the screen and breathe.',
-                style: TextStyle(fontSize: 13, color: MaColors.textSecondary),
-              ),
-              const SizedBox(height: 18),
-              Text(
-                timer.remainingLabel,
-                style: TextStyle(
-                  fontSize: 32,
-                  fontWeight: FontWeight.w500,
-                  color: MaColors.accentText,
-                  fontFeatures: [FontFeature.tabularFigures()],
-                ),
-              ),
-              const SizedBox(height: 22),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  TextButton(
-                    style: TextButton.styleFrom(
-                      foregroundColor: MaColors.textSecondary,
-                    ),
-                    onPressed: onDismiss,
-                    child: const Text('close'),
-                  ),
-                  const SizedBox(width: 8),
-                  FilledButton(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: MaColors.accentSoft,
-                      foregroundColor: MaColors.accentText,
-                      shape: const StadiumBorder(),
-                      elevation: 0,
-                    ),
-                    onPressed: timer.skip,
-                    child: const Text('skip to focus'),
-                  ),
-                ],
-              ),
-            ],
-          ),
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            Container(color: MaColors.background.withValues(alpha: 0.93)),
+            Positioned.fill(child: InkMountains(ink: MaColors.text)),
+            Center(child: _content()),
+          ],
         );
       },
+    );
+  }
+
+  Widget _content() {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          'Time for a ${focusPhaseLabel(timer.phase)}',
+          style: TextStyle(fontSize: 12, color: MaColors.textMuted),
+        ),
+        const SizedBox(height: 10),
+        Text(
+          'Step away. Breathe.',
+          style: accentTextStyle(
+            fontSize: 38,
+            italic: true,
+            color: MaColors.accentText,
+          ),
+        ),
+        const SizedBox(height: 18),
+        Text(
+          timer.remainingLabel,
+          style: TextStyle(
+            fontSize: 24,
+            color: MaColors.textSecondary,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+        const SizedBox(height: 22),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextButton(
+              style: TextButton.styleFrom(
+                foregroundColor: MaColors.textSecondary,
+              ),
+              onPressed: onDismiss,
+              child: const Text('close'),
+            ),
+            const SizedBox(width: 8),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: MaColors.accentSoft,
+                foregroundColor: MaColors.accentText,
+                shape: const StadiumBorder(),
+                elevation: 0,
+              ),
+              onPressed: timer.skip,
+              child: const Text('skip to focus'),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

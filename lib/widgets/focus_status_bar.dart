@@ -4,6 +4,8 @@ import '../focus/focus_timer.dart';
 import '../settings/text_scale_controller.dart';
 import '../stats/daily_stats.dart';
 import '../theme/ma_colors.dart';
+import '../theme/ma_theme.dart';
+import 'zen/incense_stick.dart';
 import 'stats_dialog.dart';
 
 class FocusStatusBar extends StatelessWidget {
@@ -17,6 +19,12 @@ class FocusStatusBar extends StatelessWidget {
   final FocusTimer timer;
   final StatsController stats;
   final TextScaleController textScale;
+
+  double _remainingFraction() {
+    final total = timer.currentPhaseDuration.inMilliseconds;
+    if (total <= 0) return 0;
+    return (timer.remaining.inMilliseconds / total).clamp(0.0, 1.0);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -39,7 +47,9 @@ class FocusStatusBar extends StatelessWidget {
         }
         final count = stats.today.focusSessions;
         final every = timer.longRestEvery;
-        final filled = (count > 0 && count % every == 0) ? every : count % every;
+        final filled = (count > 0 && count % every == 0)
+            ? every
+            : count % every;
         return Container(
           height: 36,
           padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -80,7 +90,9 @@ class FocusStatusBar extends StatelessWidget {
                             style: TextStyle(
                               fontSize: 12,
                               color: fg,
-                              fontFeatures: const [FontFeature.tabularFigures()],
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
                             ),
                           ),
                           const SizedBox(width: 6),
@@ -95,6 +107,8 @@ class FocusStatusBar extends StatelessWidget {
                   ),
                 ),
               ),
+              const SizedBox(width: 8),
+              IncenseStick(remaining: _remainingFraction(), running: running),
               const SizedBox(width: 4),
               IconButton(
                 icon: const Icon(Icons.skip_next_outlined, size: 15),
@@ -124,26 +138,28 @@ class FocusStatusBar extends StatelessWidget {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                      for (var i = 0; i < every; i++)
-                        Container(
-                          width: 6,
-                          height: 6,
-                          margin: EdgeInsets.only(left: i == 0 ? 0 : 4),
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: i < filled ? MaColors.accent : MaColors.track,
+                        for (var i = 0; i < every; i++)
+                          Container(
+                            width: 6,
+                            height: 6,
+                            margin: EdgeInsets.only(left: i == 0 ? 0 : 4),
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: i < filled
+                                  ? MaColors.accent
+                                  : MaColors.track,
+                            ),
                           ),
-                        ),
-                      if (count > 0) ...[
-                        const SizedBox(width: 8),
-                        Text(
-                          'today $count',
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: MaColors.textMuted,
+                        if (count > 0) ...[
+                          const SizedBox(width: 8),
+                          Text(
+                            'today $count',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: MaColors.textMuted,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
                       ],
                     ),
                   ),
@@ -186,9 +202,18 @@ class FocusStatusBar extends StatelessWidget {
                 onPressed: textScale.canIncrease ? textScale.increase : null,
               ),
               const SizedBox(width: 10),
-              Text(
-                'read → note → settle',
-                style: TextStyle(fontSize: 11, color: MaColors.textMuted),
+              Flexible(
+                child: Text(
+                  'read → note → settle',
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.clip,
+                  style: accentTextStyle(
+                    fontSize: 14,
+                    italic: true,
+                    color: MaColors.textMuted,
+                  ),
+                ),
               ),
             ],
           ),

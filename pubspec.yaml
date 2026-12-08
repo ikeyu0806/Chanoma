@@ -72,6 +72,11 @@ flutter:
           weight: 500
         - asset: assets/fonts/ZenKakuGothicNew-Bold.ttf
           weight: 700
+    - family: CormorantGaramond
+      fonts:
+        - asset: assets/fonts/CormorantGaramond-VF.ttf
+        - asset: assets/fonts/CormorantGaramond-Italic-VF.ttf
+          style: italic
     - family: JetBrainsMonoNL
       fonts:
         - asset: assets/fonts/JetBrainsMonoNL-Regular.ttf

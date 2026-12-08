@@ -9,7 +9,7 @@ void main() {
       themeController: ThemeController(autoTick: false, mode: MaThemeMode.day),
     ));
     expect(find.text('open folder'), findsWidgets);
-    expect(find.text('CHANOMA'), findsOneWidget);
+    expect(find.text('chanoma'), findsOneWidget);
     // The content card must take real space (regression: a Stack with only
     // positioned children collapsed it to zero size).
     final size = tester.getSize(find.byType(EmptyState));

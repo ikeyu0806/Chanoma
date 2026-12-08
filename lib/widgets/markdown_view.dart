@@ -34,15 +34,15 @@ Map<String, MarkdownElementBuilder> maMarkdownBuilders() =>
 
 MarkdownStyleSheet maMarkdownStyleSheet() {
   final body = TextStyle(
-    fontFamily: kUiFontFamily,
-    fontFamilyFallback: kUiFontFallback,
+    fontFamily: kProseFontFamily,
+    fontFamilyFallback: kProseFontFallback,
     fontSize: 15,
     height: 1.8,
     color: MaColors.text,
   );
   final heading = TextStyle(
-    fontFamily: kUiFontFamily,
-    fontFamilyFallback: kUiFontFallback,
+    fontFamily: kProseFontFamily,
+    fontFamilyFallback: kProseFontFallback,
     fontWeight: FontWeight.w500,
     height: 1.5,
     color: MaColors.text,
@@ -67,8 +67,16 @@ MarkdownStyleSheet maMarkdownStyleSheet() {
     h4: heading.copyWith(fontSize: 15),
     h5: heading.copyWith(fontSize: 15),
     h6: heading.copyWith(fontSize: 15),
-    em: const TextStyle(fontStyle: FontStyle.italic),
-    strong: const TextStyle(fontWeight: FontWeight.w500),
+    em: const TextStyle(
+      fontFamily: kProseFontFamily,
+      fontFamilyFallback: kProseFontFallback,
+      fontStyle: FontStyle.italic,
+    ),
+    strong: const TextStyle(
+      fontFamily: kProseFontFamily,
+      fontFamilyFallback: kProseFontFallback,
+      fontWeight: FontWeight.w500,
+    ),
     del: const TextStyle(decoration: TextDecoration.lineThrough),
     blockquote: body.copyWith(color: MaColors.textSecondary),
     img: body,

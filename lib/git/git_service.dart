@@ -113,6 +113,23 @@ class GitService {
     }
   }
 
+  /// Name of the checked-out branch (`HEAD` when detached), or null when
+  /// it can't be determined.
+  Future<String?> currentBranch(String root) async {
+    try {
+      var r = await _run(['rev-parse', '--abbrev-ref', 'HEAD'], root);
+      if (r.exitCode != 0) {
+        // Fresh repository without commits.
+        r = await _run(['symbolic-ref', '--short', '-q', 'HEAD'], root);
+      }
+      if (r.exitCode != 0) return null;
+      final out = (r.stdout as String).trim();
+      return out.isEmpty ? null : out;
+    } on ProcessException {
+      return null;
+    }
+  }
+
   Future<List<String>> defaultBranchCandidates(String root) async {
     try {
       final cur = await _run(['rev-parse', '--abbrev-ref', 'HEAD'], root);

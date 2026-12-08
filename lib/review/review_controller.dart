@@ -41,6 +41,11 @@ class ReviewController extends ChangeNotifier {
 
   String? get repoRoot => _repoRoot;
   bool get isRepo => _isRepo;
+
+  String? _branch;
+
+  /// Checked-out branch of the repository, or null outside a repo.
+  String? get branch => _branch;
   bool get isRefreshing => _isRefreshing;
   List<ChangedFile> get changes => _changes;
   String? get selectedPath => _selectedPath;
@@ -100,6 +105,7 @@ class ReviewController extends ChangeNotifier {
     _rangeError = null;
     _repoRoot = null;
     _isRepo = false;
+    _branch = null;
     _isRefreshing = false;
     _pending = false;
     _changes = const [];
@@ -122,6 +128,9 @@ class ReviewController extends ChangeNotifier {
       final candidates = await _git.defaultBranchCandidates(root);
       if (gen != _generation) return;
       _branchCandidates = candidates;
+      final branch = await _git.currentBranch(root);
+      if (gen != _generation) return;
+      _branch = branch;
     }
     notifyListeners();
     if (_isRepo) await refresh();
@@ -156,6 +165,8 @@ class ReviewController extends ChangeNotifier {
     final root = _repoRoot;
     if (root == null) return;
     final head = await _git.hasHead(root);
+    final branch = await _git.currentBranch(root);
+    if (gen == _generation) _branch = branch;
     final range = _range;
     final base = await _git.resolveBase(root, range);
     var changes = base == null

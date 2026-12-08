@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../review/comment_progress.dart';
 import '../review/review_comment.dart';
 import '../theme/ma_colors.dart';
+import 'zen/brush_marks.dart';
 
 const EdgeInsets _kCommentMargin = EdgeInsets.fromLTRB(56, 4, 16, 6);
 
@@ -63,10 +64,16 @@ class CommentCard extends StatelessWidget {
         children: [
           Padding(
             padding: EdgeInsets.only(top: resolved ? 0 : 3),
-            child: Icon(
-              resolved ? Icons.check_circle_outline : Icons.chat_bubble_outline,
-              size: 14,
-              color: resolved ? MaColors.textMuted : MaColors.selectionText,
+            child: SizedBox(
+              width: 14,
+              height: 14,
+              child: resolved
+                  ? Icon(
+                      Icons.check_circle_outline,
+                      size: 14,
+                      color: MaColors.textMuted,
+                    )
+                  : const Center(child: InkDot(size: 9)),
             ),
           ),
           const SizedBox(width: 8),

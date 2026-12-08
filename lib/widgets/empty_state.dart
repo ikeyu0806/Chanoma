@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/ma_colors.dart';
+import '../theme/ma_theme.dart';
+import 'zen/enso.dart';
 
 class EmptyState extends StatelessWidget {
   const EmptyState({
@@ -22,14 +24,12 @@ class EmptyState extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
+          const EnsoMark(30),
+          const SizedBox(height: 14),
           Text(
             title,
             textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w500,
-              color: MaColors.text,
-            ),
+            style: accentTextStyle(fontSize: 24),
           ),
           if (message != null) ...[
             const SizedBox(height: 8),

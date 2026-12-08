@@ -52,6 +52,9 @@ import '../widgets/template_editor_dialog.dart';
 import '../widgets/rest_overlay.dart';
 import '../widgets/test_command_dialog.dart';
 import '../widgets/test_panel.dart';
+import '../widgets/zen/brush_marks.dart';
+import '../widgets/zen/enso.dart';
+import '../widgets/zen/ink_wash.dart';
 import 'workspace_controller.dart';
 
 enum _Mode { changes, files }
@@ -557,24 +560,43 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       child: Row(
                         children: [
+                          const EnsoMark(22),
+                          const SizedBox(width: 10),
                           Text(
-                            'CHANOMA',
+                            'chanoma',
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w500,
-                              letterSpacing: 1.2,
+                              letterSpacing: 13 * 0.3,
                               color: MaColors.text,
                             ),
                           ),
-                          const SizedBox(width: 12),
+                          const SizedBox(width: 14),
                           if (root != null)
-                            Text(
-                              p.basename(root),
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: MaColors.textSecondary,
+                            Flexible(
+                              child: Text(
+                                _shortPath(root),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: MaColors.textMuted,
+                                ),
                               ),
                             ),
+                          if (root != null &&
+                              _review.isRepo &&
+                              _review.branch != null) ...[
+                            const SizedBox(width: 12),
+                            Text(
+                              '⎇ ${_review.branch}',
+                              maxLines: 1,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: MaColors.accent,
+                              ),
+                            ),
+                          ],
                           const Spacer(),
                           if (root != null) ...[
                             _testPill(),
@@ -620,13 +642,13 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
                               ),
                               const SizedBox(width: 12),
                             ],
-                            _pill(
+                            _modeTab(
                               'changes',
                               _mode == _Mode.changes,
                               () => setState(() => _mode = _Mode.changes),
                             ),
                             const SizedBox(width: 4),
-                            _pill(
+                            _modeTab(
                               'files',
                               _mode == _Mode.files,
                               () => setState(() => _mode = _Mode.files),
@@ -696,6 +718,12 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
                                 child: Stack(
                                   fit: StackFit.expand,
                                   children: [
+                                    InkWash(
+                                      seedKey: (_mode == _Mode.changes
+                                              ? _review.selectedPath
+                                              : _workspace.selectedPath) ??
+                                          '',
+                                    ),
                                     ListenableBuilder(
                                       listenable: _textScale,
                                       builder: (context, child) => MediaQuery(
@@ -1068,6 +1096,56 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
                 ),
         ),
       ],
+    );
+  }
+
+  static String _shortPath(String path) {
+    final home = Platform.environment['HOME'];
+    if (home != null && home.isNotEmpty) {
+      if (path == home) return '~';
+      if (path.startsWith('$home/')) return '~${path.substring(home.length)}';
+    }
+    return path;
+  }
+
+  Widget _modeTab(String label, bool selected, VoidCallback onTap) {
+    return TextButton(
+      style: TextButton.styleFrom(
+        foregroundColor:
+            selected ? MaColors.text : MaColors.textSecondary,
+        textStyle: const TextStyle(fontSize: 12),
+        minimumSize: const Size(0, 28),
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        shape: const RoundedRectangleBorder(),
+      ),
+      onPressed: onTap,
+      child: Stack(
+        alignment: Alignment.bottomCenter,
+        clipBehavior: Clip.none,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(bottom: 2),
+            child: Text(label),
+          ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: -6,
+            height: 6,
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(end: selected ? 1.0 : 0.0),
+              duration: const Duration(milliseconds: 300),
+              curve: Curves.easeOutCubic,
+              builder: (context, v, _) => CustomPaint(
+                painter: BrushUnderlinePainter(
+                  color: MaColors.accent,
+                  progress: v,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 

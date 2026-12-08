@@ -18,6 +18,7 @@ import '../theme/ma_theme.dart';
 import '../theme/ma_theme_scope.dart';
 import 'comment_widgets.dart';
 import 'empty_state.dart';
+import 'zen/brush_marks.dart';
 
 class DiffView extends StatefulWidget {
   const DiffView({
@@ -539,6 +540,7 @@ class _DiffViewState extends State<DiffView> {
                 numberWidth: numberWidth,
                 onComment: _openEditor,
                 flaggedNewLines: widget.flaggedNewLines,
+                noted: byAnchor.keys.toSet(),
               ));
           final left = pair.left;
           final right = pair.right;
@@ -559,6 +561,7 @@ class _DiffViewState extends State<DiffView> {
               numberWidth: numberWidth,
               onComment: () => _openEditor(anchor),
               flagged: _isFlagged(line),
+              hasNote: byAnchor.containsKey(anchor),
             ));
         addAnchored(anchor, line);
       }
@@ -727,12 +730,14 @@ class _SplitRow extends StatelessWidget {
     required this.numberWidth,
     required this.onComment,
     this.flaggedNewLines = const {},
+    this.noted = const {},
   });
 
   final _Pair pair;
   final double numberWidth;
   final void Function(_Anchor) onComment;
   final Set<int> flaggedNewLines;
+  final Set<_Anchor> noted;
 
   @override
   Widget build(BuildContext context) {
@@ -747,6 +752,7 @@ class _SplitRow extends StatelessWidget {
               line: left,
               spans: pair.leftSpans,
               isLeft: true,
+              hasNote: left != null && noted.contains(_anchorOf(left)),
               numberWidth: numberWidth,
               onComment: left == null ? null : () => onComment(_anchorOf(left)),
             ),
@@ -757,6 +763,7 @@ class _SplitRow extends StatelessWidget {
               line: right,
               spans: pair.rightSpans,
               isLeft: false,
+              hasNote: right != null && noted.contains(_anchorOf(right)),
               flagged: right?.newNumber != null &&
                   flaggedNewLines.contains(right!.newNumber),
               numberWidth: numberWidth,
@@ -778,12 +785,14 @@ class _SplitCell extends StatefulWidget {
     required this.numberWidth,
     required this.onComment,
     this.flagged = false,
+    this.hasNote = false,
   });
 
   final DiffLine? line;
   final List<TextSpan>? spans;
   final bool isLeft;
   final bool flagged;
+  final bool hasNote;
   final double numberWidth;
   final VoidCallback? onComment;
 
@@ -873,12 +882,22 @@ class _SplitCellState extends State<_SplitCell> {
                                   color: MaColors.accentText,
                                 ),
                               )
-                            : Text(
-                                marker,
-                                textAlign: TextAlign.center,
-                                style: codeTextStyle()
-                                    .copyWith(color: markerColor),
-                              ),
+                            : widget.hasNote
+                                ? Padding(
+                                    padding: const EdgeInsets.only(top: 7),
+                                    child: Center(
+                                      child: InkDot(
+                                        size: 8,
+                                        seed: anchor.line ?? 0,
+                                      ),
+                                    ),
+                                  )
+                                : Text(
+                                    marker,
+                                    textAlign: TextAlign.center,
+                                    style: codeTextStyle()
+                                        .copyWith(color: markerColor),
+                                  ),
                       ),
                     ],
                   ),
@@ -911,11 +930,13 @@ class _DiffLineRow extends StatefulWidget {
     required this.numberWidth,
     required this.onComment,
     this.flagged = false,
+    this.hasNote = false,
   });
 
   final DiffLine line;
   final List<TextSpan> spans;
   final bool flagged;
+  final bool hasNote;
   final double numberWidth;
   final VoidCallback onComment;
 
@@ -1005,12 +1026,22 @@ class _DiffLineRowState extends State<_DiffLineRow> {
                                   color: MaColors.accentText,
                                 ),
                               )
-                            : Text(
-                                marker,
-                                textAlign: TextAlign.center,
-                                style: codeTextStyle()
-                                    .copyWith(color: markerColor),
-                              ),
+                            : widget.hasNote
+                                ? Padding(
+                                    padding: const EdgeInsets.only(top: 7),
+                                    child: Center(
+                                      child: InkDot(
+                                        size: 8,
+                                        seed: anchor.line ?? 0,
+                                      ),
+                                    ),
+                                  )
+                                : Text(
+                                    marker,
+                                    textAlign: TextAlign.center,
+                                    style: codeTextStyle()
+                                        .copyWith(color: markerColor),
+                                  ),
                       ),
                     ],
                   ),

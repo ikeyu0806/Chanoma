@@ -11,6 +11,8 @@ import '../review/risk_detector.dart';
 import '../theme/ma_colors.dart';
 import 'empty_state.dart';
 import 'range_selector.dart';
+import 'zen/brush_marks.dart';
+import 'zen/enso.dart';
 
 class ChangesListView extends StatelessWidget {
   const ChangesListView(this.controller, this.comments, {super.key});
@@ -62,25 +64,11 @@ class ChangesListView extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      Text(
-                        '${controller.reviewedCount} / ${controller.totalCount} reviewed',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: MaColors.type,
-                        ),
-                      ),
-                      const Spacer(),
-                      Text(
-                        'j / k to move',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: MaColors.textMuted,
-                        ),
-                      ),
-                    ],
+                  EnsoProgress(
+                    reviewed: controller.reviewedCount,
+                    total: controller.totalCount,
                   ),
+                  const SizedBox(height: 4),
                   if (comments.count > 0) _progressLine(),
                   if (controller.riskFileCount > 0)
                     Padding(
@@ -103,6 +91,25 @@ class ChangesListView extends StatelessWidget {
                         ],
                       ),
                     ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '// ${controller.range.label}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 11, color: MaColors.textMuted),
+                    ),
+                  ),
+                  Text(
+                    'j/k',
+                    style: TextStyle(fontSize: 11, color: MaColors.textMuted),
+                  ),
                 ],
               ),
             ),
@@ -210,12 +217,11 @@ class ChangesListView extends StatelessWidget {
                   onTap: () => controller.toggleReviewed(file.path),
                   child: SizedBox(
                     width: 22,
-                    child: Icon(
-                      reviewed
-                          ? Icons.check_circle_outline
-                          : Icons.radio_button_unchecked,
-                      size: 16,
-                      color: reviewed ? MaColors.accent : MaColors.textMuted,
+                    child: Center(
+                      child: ReviewMark(
+                        reviewed: reviewed,
+                        selected: selected,
+                      ),
                     ),
                   ),
                 ),
