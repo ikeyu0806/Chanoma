@@ -21,7 +21,9 @@ import 'workspace_controller.dart';
 enum _Mode { changes, files }
 
 class WorkspaceScreen extends StatefulWidget {
-  const WorkspaceScreen({super.key});
+  const WorkspaceScreen({super.key, this.initialFolder});
+
+  final String? initialFolder;
 
   @override
   State<WorkspaceScreen> createState() => _WorkspaceScreenState();
@@ -41,6 +43,8 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     _workspace = WorkspaceController();
     _review = ReviewController();
     _watcher = WorkspaceWatcher();
+    final initial = widget.initialFolder;
+    if (initial != null) unawaited(_loadFolder(initial));
   }
 
   @override
@@ -53,13 +57,15 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
 
   Future<void> _openFolder() async {
     final path = await getDirectoryPath(confirmButtonText: '開く');
-    if (path != null) {
-      await _workspace.openFolder(path);
-      await _review.open(path);
-      if (!mounted) return;
-      setState(() => _mode = _review.isRepo ? _Mode.changes : _Mode.files);
-      _watcher.start(path, _onDiskChange);
-    }
+    if (path != null) await _loadFolder(path);
+  }
+
+  Future<void> _loadFolder(String path) async {
+    await _workspace.openFolder(path);
+    await _review.open(path);
+    if (!mounted) return;
+    setState(() => _mode = _review.isRepo ? _Mode.changes : _Mode.files);
+    _watcher.start(path, _onDiskChange);
   }
 
   void _onDiskChange() {

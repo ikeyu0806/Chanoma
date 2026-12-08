@@ -4,7 +4,9 @@ import 'theme/ma_theme.dart';
 import 'workspace/workspace_screen.dart';
 
 class MaApp extends StatelessWidget {
-  const MaApp({super.key});
+  const MaApp({super.key, this.initialFolder});
+
+  final String? initialFolder;
 
   @override
   Widget build(BuildContext context) {
@@ -12,7 +14,7 @@ class MaApp extends StatelessWidget {
       title: 'Ma',
       debugShowCheckedModeBanner: false,
       theme: buildMaTheme(),
-      home: const WorkspaceScreen(),
+      home: WorkspaceScreen(initialFolder: initialFolder),
     );
   }
 }
