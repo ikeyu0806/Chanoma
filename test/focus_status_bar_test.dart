@@ -18,8 +18,8 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(home: Scaffold(body: FocusStatusBar(timer: timer, stats: stats, textScale: TextScaleController()))),
     );
-    expect(find.text('集中 25:00'), findsOneWidget);
-    await tester.tap(find.text('集中 25:00'));
+    expect(find.text('focus 25:00'), findsOneWidget);
+    await tester.tap(find.text('focus 25:00'));
     await tester.pump();
     expect(timer.isRunning, isTrue);
   });

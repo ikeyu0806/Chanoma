@@ -95,22 +95,22 @@ class CommentCard extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (state == CommentState.waiting)
-                  _badge('対応待ち', MaColors.background, MaColors.textSecondary)
+                  _badge('waiting', MaColors.background, MaColors.textSecondary)
                 else if (state == CommentState.addressed)
-                  _badge('対応あり', MaColors.accentSoft, MaColors.accentText)
+                  _badge('addressed', MaColors.accentSoft, MaColors.accentText)
                 else if (resolved)
-                  _badge('解決済み', MaColors.background, MaColors.textMuted),
+                  _badge('resolved', MaColors.background, MaColors.textMuted),
                 if (sent && onResolved != null)
-                  _textAction('解決', () => onResolved!(true)),
+                  _textAction('resolve', () => onResolved!(true)),
                 if (resolved && onResolved != null)
-                  _textAction('戻す', () => onResolved!(false)),
+                  _textAction('reopen', () => onResolved!(false)),
                 if (!resolved)
                   IconButton(
                     icon: const Icon(Icons.edit_outlined),
                     iconSize: 15,
                     color: MaColors.textMuted,
                     visualDensity: VisualDensity.compact,
-                    tooltip: '編集',
+                    tooltip: 'Edit',
                     onPressed: onEdit,
                   ),
                 IconButton(
@@ -118,7 +118,7 @@ class CommentCard extends StatelessWidget {
                   iconSize: 15,
                   color: MaColors.textMuted,
                   visualDensity: VisualDensity.compact,
-                  tooltip: '削除',
+                  tooltip: 'Delete',
                   onPressed: onDelete,
                 ),
               ],
@@ -215,7 +215,7 @@ class _CommentEditorState extends State<CommentEditor> {
                 children: [
                   Icon(Icons.tune, size: 12, color: MaColors.textSecondary),
                   SizedBox(width: 4),
-                  Text('定型文を編集', style: style),
+                  Text('edit templates', style: style),
                 ],
               ),
             ),
@@ -263,7 +263,7 @@ class _CommentEditorState extends State<CommentEditor> {
                   color: MaColors.text,
                 ),
                 decoration: const InputDecoration.collapsed(
-                  hintText: 'AIへの指摘を書く…',
+                  hintText: 'Write a note for Claude…',
                 ),
               ),
               const SizedBox(height: 8),
@@ -277,7 +277,7 @@ class _CommentEditorState extends State<CommentEditor> {
                       minimumSize: const Size(0, 28),
                     ),
                     onPressed: widget.onCancel,
-                    child: const Text('キャンセル'),
+                    child: const Text('cancel'),
                   ),
                   const SizedBox(width: 6),
                   FilledButton(
@@ -291,7 +291,7 @@ class _CommentEditorState extends State<CommentEditor> {
                       padding: const EdgeInsets.symmetric(horizontal: 12),
                     ),
                     onPressed: _submit,
-                    child: const Text('コメント  ⌘⏎'),
+                    child: const Text('add note  ⌘⏎'),
                   ),
                 ],
               ),

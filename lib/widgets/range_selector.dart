@@ -32,7 +32,7 @@ class _RangeSelectorState extends State<RangeSelector> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               PopupMenuButton<ReviewRange>(
-                tooltip: '確認する範囲',
+                tooltip: 'Range to review',
                 initialValue: range,
                 onSelected: c.setRange,
                 itemBuilder: (_) => [
@@ -108,7 +108,7 @@ class _RangeSelectorState extends State<RangeSelector> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          '${commits.length}件のコミット',
+                          '${commits.length} ${commits.length == 1 ? 'commit' : 'commits'}',
                           style: TextStyle(
                             fontSize: 11,
                             color: MaColors.textMuted,

@@ -160,7 +160,7 @@ class _QuickOpenDialogState extends State<_QuickOpenDialog> {
                         color: MaColors.text,
                       ),
                       decoration: InputDecoration(
-                        hintText: 'ファイル名で検索',
+                        hintText: 'Search by file name',
                         hintStyle: TextStyle(
                           fontSize: 14,
                           color: MaColors.textMuted,
@@ -203,7 +203,7 @@ class _QuickOpenDialogState extends State<_QuickOpenDialog> {
       return Padding(
         padding: EdgeInsets.all(20),
         child: Text(
-          '一致するファイルがありません',
+          'No matching files',
           style: TextStyle(fontSize: 12, color: MaColors.textMuted),
         ),
       );
@@ -256,7 +256,7 @@ class _QuickOpenDialogState extends State<_QuickOpenDialog> {
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(
-                        '変更',
+                        'changed',
                         style: TextStyle(
                           fontSize: 10,
                           color: MaColors.accentText,

@@ -36,7 +36,7 @@ class _ReviewSummaryDialog extends StatelessWidget {
                   children: [
                     Expanded(
                       child: Text(
-                        'レビューまとめ',
+                        'summary',
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w500,
@@ -48,7 +48,7 @@ class _ReviewSummaryDialog extends StatelessWidget {
                       icon: const Icon(Icons.close),
                       iconSize: 18,
                       color: MaColors.textSecondary,
-                      tooltip: '閉じる',
+                      tooltip: 'Close',
                       onPressed: () => Navigator.of(context).pop(),
                     ),
                   ],
@@ -80,7 +80,7 @@ class _ReviewSummaryDialog extends StatelessWidget {
                         padding: const EdgeInsets.symmetric(horizontal: 12),
                       ),
                       icon: const Icon(Icons.content_copy, size: 14),
-                      label: const Text('Markdownをコピー'),
+                      label: const Text('copy markdown'),
                       onPressed: () async {
                         final messenger = ScaffoldMessenger.of(context);
                         await Clipboard.setData(ClipboardData(text: markdown));
@@ -89,7 +89,7 @@ class _ReviewSummaryDialog extends StatelessWidget {
                           ..showSnackBar(
                             SnackBar(
                               content: Text(
-                                'まとめをコピーしました',
+                                'Copied the summary.',
                                 style: TextStyle(
                                   fontSize: 13,
                                   color: MaColors.surface,

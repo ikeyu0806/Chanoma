@@ -31,14 +31,14 @@ void main() {
     );
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
-    expect(find.text('今日の整い'), findsOneWidget);
-    expect(find.text('1回'), findsOneWidget);
-    expect(find.text('25分'), findsOneWidget);
+    expect(find.text('today'), findsOneWidget);
+    expect(find.text('1'), findsOneWidget);
+    expect(find.text('25 min'), findsOneWidget);
     expect(find.text('3'), findsOneWidget);
     expect(find.text('2'), findsOneWidget);
-    expect(find.text('いいリズムです。休憩も忘れずに。'), findsOneWidget);
+    expect(find.text('Good rhythm. Remember to take breaks.'), findsOneWidget);
     var labels = 0;
-    for (final ch in '日月火水木金土'.split('')) {
+    for (final ch in ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']) {
       labels += tester.widgetList(find.text(ch)).length;
     }
     expect(labels, 7);

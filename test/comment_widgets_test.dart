@@ -32,7 +32,7 @@ void main() {
     final c = tester.widget<TextField>(find.byType(TextField)).controller!;
     expect(c.text, 'A\nB');
     expect(c.selection.baseOffset, 3);
-    await tester.tap(find.text('定型文を編集'));
+    await tester.tap(find.text('edit templates'));
     expect(edited, 1);
   });
 
@@ -53,9 +53,9 @@ void main() {
         ),
       ),
     );
-    expect(find.text('戻す'), findsOneWidget);
+    expect(find.text('reopen'), findsOneWidget);
     expect(find.byIcon(Icons.edit_outlined), findsNothing);
-    await tester.tap(find.text('戻す'));
+    await tester.tap(find.text('reopen'));
     expect(resolved, false);
   });
 
@@ -74,8 +74,8 @@ void main() {
         ),
       ),
     );
-    expect(find.text('対応あり'), findsOneWidget);
-    await tester.tap(find.text('解決'));
+    expect(find.text('addressed'), findsOneWidget);
+    await tester.tap(find.text('resolve'));
     expect(resolved, true);
   });
 }

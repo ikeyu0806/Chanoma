@@ -131,7 +131,7 @@ class WorkspaceController extends ChangeNotifier {
     if (id != _requestId) return;
     if (!File(path).existsSync()) {
       content = null;
-      error = 'ファイルが削除されました';
+      error = 'File was deleted';
     }
     if (content == _fileContent && error == _fileError) return;
     _fileContent = content;
@@ -168,7 +168,7 @@ class WorkspaceController extends ChangeNotifier {
       final file = File(path);
       final length = await file.length();
       if (length > 2 * 1024 * 1024) {
-        error = 'ファイルが大きすぎます（2MB超）';
+        error = 'File is too large (over 2 MB)';
       } else {
         final bytes = await file.readAsBytes();
         final head = bytes.length < 8000 ? bytes.length : 8000;
@@ -180,13 +180,13 @@ class WorkspaceController extends ChangeNotifier {
           }
         }
         if (binary) {
-          error = 'バイナリファイルは表示できません';
+          error = 'Binary files can\'t be shown';
         } else {
           content = utf8.decode(bytes, allowMalformed: true);
         }
       }
     } on FileSystemException {
-      error = 'ファイルを読み込めませんでした';
+      error = 'Couldn\'t read the file';
     }
     return (content, error);
   }

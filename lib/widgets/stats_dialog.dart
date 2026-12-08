@@ -15,7 +15,7 @@ class _StatsDialog extends StatelessWidget {
 
   final StatsController stats;
 
-  static const _weekdays = '日月火水木金土';
+  static const _weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
   @override
   Widget build(BuildContext context) {
@@ -46,7 +46,7 @@ class _StatsDialog extends StatelessWidget {
                         ),
                         const SizedBox(width: 8),
                         Text(
-                          '今日の整い',
+                          'today',
                           style: TextStyle(
                             fontSize: 17,
                             fontWeight: FontWeight.w500,
@@ -56,7 +56,7 @@ class _StatsDialog extends StatelessWidget {
                         const Spacer(),
                         IconButton(
                           icon: const Icon(Icons.close, size: 18),
-                          tooltip: '閉じる',
+                          tooltip: 'Close',
                           color: MaColors.textMuted,
                           visualDensity: VisualDensity.compact,
                           onPressed: () => Navigator.of(context).pop(),
@@ -67,19 +67,19 @@ class _StatsDialog extends StatelessWidget {
                     Row(
                       children: [
                         _tile(
-                          '集中',
-                          '${today.focusSessions}回',
-                          sub: '${today.focusMinutes}分',
+                          'focus sessions',
+                          '${today.focusSessions}',
+                          sub: '${today.focusMinutes} min',
                         ),
                         const SizedBox(width: 10),
-                        _tile('確認したファイル', '${today.filesReviewed}'),
+                        _tile('files reviewed', '${today.filesReviewed}'),
                         const SizedBox(width: 10),
-                        _tile('送ったコメント', '${today.commentsSent}'),
+                        _tile('notes sent', '${today.commentsSent}'),
                       ],
                     ),
                     const SizedBox(height: 22),
                     Text(
-                      '直近7日の集中',
+                      'focus, last 7 days',
                       style: TextStyle(
                         fontSize: 12,
                         color: MaColors.textSecondary,
@@ -107,9 +107,9 @@ class _StatsDialog extends StatelessWidget {
   }
 
   String _closing(int sessions) {
-    if (sessions >= 4) return 'よく整いました。今日はこのくらいで。';
-    if (sessions >= 1) return 'いいリズムです。休憩も忘れずに。';
-    return 'ひと呼吸おいてから始めましょう。';
+    if (sessions >= 4) return 'Well settled. A good place to stop.';
+    if (sessions >= 1) return 'Good rhythm. Remember to take breaks.';
+    return 'Take a breath, then begin.';
   }
 
   Widget _tile(String label, String value, {String? sub}) {

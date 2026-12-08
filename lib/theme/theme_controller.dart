@@ -8,9 +8,9 @@ import 'ma_palette.dart';
 enum MaThemeMode { auto, day, night }
 
 String themeModeLabel(MaThemeMode m) => switch (m) {
-      MaThemeMode.auto => '自動',
-      MaThemeMode.day => '昼',
-      MaThemeMode.night => '夜',
+      MaThemeMode.auto => 'auto',
+      MaThemeMode.day => 'day',
+      MaThemeMode.night => 'night',
     };
 
 class ThemeController extends ChangeNotifier {

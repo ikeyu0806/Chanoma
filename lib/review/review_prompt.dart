@@ -5,7 +5,7 @@ String _indent(String body) =>
 
 String buildReviewPrompt(List<ReviewComment> comments) {
   if (comments.isEmpty) return '';
-  final buf = StringBuffer('以下のレビューコメントに対応してください。\n');
+  final buf = StringBuffer('Please address the following review notes.\n');
   String? currentPath;
   var firstInSection = true;
   for (final c in comments) {
@@ -18,14 +18,14 @@ String buildReviewPrompt(List<ReviewComment> comments) {
     firstInSection = false;
     final lines = c.body.split('\n');
     if (c.isFileLevel) {
-      buf.write('- ファイル全体: ${lines.first}\n');
+      buf.write('- Whole file: ${lines.first}\n');
       for (final l in lines.skip(1)) {
         buf.write('  $l\n');
       }
       continue;
     }
     if (c.side == CommentSide.oldSide) {
-      buf.write('- `${c.path}` 削除された行（旧${c.line}行目）\n');
+      buf.write('- `${c.path}` removed line (old line ${c.line})\n');
     } else {
       buf.write('- `${c.path}:${c.line}`\n');
     }

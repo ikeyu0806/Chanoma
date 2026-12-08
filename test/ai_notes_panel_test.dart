@@ -34,11 +34,11 @@ void main() {
         ),
       ),
     );
-    expect(find.text('AIのメモ'), findsOneWidget);
+    expect(find.text('claude\'s notes'), findsOneWidget);
     expect(find.text('newest prompt'), findsOneWidget);
     expect(find.text('newest explanation'), findsOneWidget);
     expect(find.text('older prompt'), findsNothing);
-    await tester.tap(find.text('他1件'));
+    await tester.tap(find.text('1 older'));
     await tester.pump();
     expect(find.text('older prompt'), findsOneWidget);
   });

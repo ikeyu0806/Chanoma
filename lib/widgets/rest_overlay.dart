@@ -27,7 +27,7 @@ class RestOverlay extends StatelessWidget {
               Icon(Icons.spa_outlined, size: 28, color: MaColors.accent),
               const SizedBox(height: 12),
               Text(
-                '${focusPhaseLabel(timer.phase)}の時間です',
+                'Time for a ${focusPhaseLabel(timer.phase)}',
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w500,
@@ -36,7 +36,7 @@ class RestOverlay extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               Text(
-                '画面から目を離して、深呼吸しましょう',
+                'Look away from the screen and breathe.',
                 style: TextStyle(fontSize: 13, color: MaColors.textSecondary),
               ),
               const SizedBox(height: 18),
@@ -58,7 +58,7 @@ class RestOverlay extends StatelessWidget {
                       foregroundColor: MaColors.textSecondary,
                     ),
                     onPressed: onDismiss,
-                    child: const Text('閉じる'),
+                    child: const Text('close'),
                   ),
                   const SizedBox(width: 8),
                   FilledButton(
@@ -69,7 +69,7 @@ class RestOverlay extends StatelessWidget {
                       elevation: 0,
                     ),
                     onPressed: timer.skip,
-                    child: const Text('スキップして集中へ'),
+                    child: const Text('skip to focus'),
                   ),
                 ],
               ),

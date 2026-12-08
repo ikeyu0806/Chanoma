@@ -21,17 +21,17 @@ CommentState commentStateOf(ReviewComment c, String? currentFileHash) {
 String commentStateLabel(CommentState s) {
   switch (s) {
     case CommentState.unsent:
-      return '未送信';
+      return 'unsent';
     case CommentState.waiting:
-      return '対応待ち';
+      return 'waiting';
     case CommentState.addressed:
-      return '対応あり';
+      return 'addressed';
     case CommentState.resolved:
-      return '解決済み';
+      return 'resolved';
   }
 }
 
-/// '未送信 a・対応待ち b・対応あり c' (zero parts omitted); resolved is
+/// 'unsent a · waiting b · addressed c' (zero parts omitted); resolved is
 /// included only when [includeResolved] is set.
 String commentCountsLine(
   Iterable<CommentState> states, {
@@ -45,5 +45,5 @@ String commentCountsLine(
     for (final s in CommentState.values)
       if ((includeResolved || s != CommentState.resolved) && counts[s]! > 0)
         '${commentStateLabel(s)} ${counts[s]}',
-  ].join('・');
+  ].join(' · ');
 }

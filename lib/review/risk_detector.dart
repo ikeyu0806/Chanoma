@@ -31,27 +31,27 @@ class RiskFlag {
 String riskLabel(RiskKind k) {
   switch (k) {
     case RiskKind.secret:
-      return '秘密情報の可能性';
+      return 'possible secret';
     case RiskKind.deletedTest:
-      return '削除されたテスト';
+      return 'deleted test';
     case RiskKind.fewerTests:
-      return 'テストが減っている';
+      return 'fewer tests';
     case RiskKind.skippedTest:
-      return 'テストのスキップ';
+      return 'skipped test';
     case RiskKind.lintSuppressed:
-      return '警告の無効化';
+      return 'silenced warning';
     case RiskKind.dependency:
-      return '依存関係の変更';
+      return 'dependency change';
     case RiskKind.migration:
-      return 'マイグレーション';
+      return 'migration';
     case RiskKind.ciConfig:
-      return '設定・CI の変更';
+      return 'config / CI';
     case RiskKind.largeChange:
-      return '大きな変更';
+      return 'large change';
     case RiskKind.todo:
       return 'TODO';
     case RiskKind.debugOutput:
-      return 'デバッグ出力';
+      return 'debug output';
   }
 }
 

@@ -23,19 +23,19 @@ class MainFlutterWindow: NSWindow {
 
   private func setUpMenuBar(_ flutterViewController: FlutterViewController) {
     let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-    item.button?.title = "間"
+    item.button?.title = "ma"
     item.button?.font = NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .regular)
 
     let menu = NSMenu()
     let toggle = NSMenuItem(
-      title: "開始 / 一時停止", action: #selector(toggleTimer), keyEquivalent: "")
+      title: "Start / Pause", action: #selector(toggleTimer), keyEquivalent: "")
     toggle.target = self
     menu.addItem(toggle)
-    let show = NSMenuItem(title: "Chanomaを表示", action: #selector(showWindow), keyEquivalent: "")
+    let show = NSMenuItem(title: "Show Chanoma", action: #selector(showWindow), keyEquivalent: "")
     show.target = self
     menu.addItem(show)
     menu.addItem(NSMenuItem.separator())
-    let quit = NSMenuItem(title: "Chanomaを終了", action: #selector(quitApp), keyEquivalent: "")
+    let quit = NSMenuItem(title: "Quit Chanoma", action: #selector(quitApp), keyEquivalent: "")
     quit.target = self
     menu.addItem(quit)
     item.menu = menu

@@ -35,9 +35,9 @@ void main() {
   });
 
   test('labels', () {
-    expect(themeModeLabel(MaThemeMode.auto), '自動');
-    expect(themeModeLabel(MaThemeMode.day), '昼');
-    expect(themeModeLabel(MaThemeMode.night), '夜');
+    expect(themeModeLabel(MaThemeMode.auto), 'auto');
+    expect(themeModeLabel(MaThemeMode.day), 'day');
+    expect(themeModeLabel(MaThemeMode.night), 'night');
   });
 
   test('reevaluate notifies only when the palette changes', () {

@@ -46,7 +46,7 @@ class FocusStatusBar extends StatelessWidget {
           child: Row(
             children: [
               Tooltip(
-                message: '⌘T で開始 / 一時停止',
+                message: '⌘T start / pause',
                 child: Material(
                   color: bg,
                   shape: RoundedRectangleBorder(
@@ -98,21 +98,21 @@ class FocusStatusBar extends StatelessWidget {
               const SizedBox(width: 4),
               IconButton(
                 icon: const Icon(Icons.skip_next_outlined, size: 15),
-                tooltip: 'スキップ',
+                tooltip: 'Skip',
                 color: MaColors.textMuted,
                 visualDensity: VisualDensity.compact,
                 onPressed: timer.skip,
               ),
               IconButton(
                 icon: const Icon(Icons.restart_alt, size: 15),
-                tooltip: 'リセット',
+                tooltip: 'Reset',
                 color: MaColors.textMuted,
                 visualDensity: VisualDensity.compact,
                 onPressed: timer.reset,
               ),
               const SizedBox(width: 10),
               Tooltip(
-                message: '今日の記録',
+                message: 'Today',
                 child: InkWell(
                   borderRadius: BorderRadius.circular(10),
                   onTap: () => showStatsDialog(context, stats),
@@ -137,7 +137,7 @@ class FocusStatusBar extends StatelessWidget {
                       if (count > 0) ...[
                         const SizedBox(width: 8),
                         Text(
-                          '今日 $count 回',
+                          'today $count',
                           style: TextStyle(
                             fontSize: 11,
                             color: MaColors.textMuted,
@@ -152,13 +152,13 @@ class FocusStatusBar extends StatelessWidget {
               const Spacer(),
               IconButton(
                 icon: const Icon(Icons.text_decrease, size: 15),
-                tooltip: '文字を小さく (⌘−)',
+                tooltip: 'Smaller text (⌘−)',
                 color: MaColors.textMuted,
                 visualDensity: VisualDensity.compact,
                 onPressed: textScale.canDecrease ? textScale.decrease : null,
               ),
               Tooltip(
-                message: '元の大きさに戻す (⌘0)',
+                message: 'Reset text size (⌘0)',
                 child: InkWell(
                   borderRadius: BorderRadius.circular(6),
                   onTap: textScale.reset,
@@ -180,14 +180,14 @@ class FocusStatusBar extends StatelessWidget {
               ),
               IconButton(
                 icon: const Icon(Icons.text_increase, size: 15),
-                tooltip: '文字を大きく (⌘+)',
+                tooltip: 'Larger text (⌘+)',
                 color: MaColors.textMuted,
                 visualDensity: VisualDensity.compact,
                 onPressed: textScale.canIncrease ? textScale.increase : null,
               ),
               const SizedBox(width: 10),
               Text(
-                '読む → 指摘する → 整える',
+                'read → note → settle',
                 style: TextStyle(fontSize: 11, color: MaColors.textMuted),
               ),
             ],

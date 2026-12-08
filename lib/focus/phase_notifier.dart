@@ -4,8 +4,8 @@ import 'focus_timer.dart';
 
 Future<void> notifyPhaseEnd(FocusPhase finished, FocusPhase next) async {
   final message = finished == FocusPhase.focus
-      ? '集中おつかれさまでした。${focusPhaseLabel(next)}で整えましょう'
-      : '整いました。次の集中を始めましょう';
+      ? 'Focus done. Time for a ${focusPhaseLabel(next)}.'
+      : 'Settled. Ready for the next focus.';
   final escaped = message.replaceAll(r'\', r'\\').replaceAll('"', r'\"');
   await Future.wait([
     _run('osascript', [

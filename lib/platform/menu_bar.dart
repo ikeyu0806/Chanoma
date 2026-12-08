@@ -14,9 +14,9 @@ String menuBarTitle(
   Duration remaining,
   Duration fullDuration,
 ) {
-  if (!isRunning && remaining == fullDuration) return '間';
+  if (!isRunning && remaining == fullDuration) return 'ma';
   if (isRunning) {
-    final label = phase == FocusPhase.focus ? '集中' : '外気浴';
+    final label = phase == FocusPhase.focus ? 'focus' : 'break';
     return '$label ${_mmss(remaining)}';
   }
   return '⏸ ${_mmss(remaining)}';

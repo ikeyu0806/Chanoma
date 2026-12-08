@@ -29,7 +29,7 @@ void main() {
     };
     final out = buildReviewSummary(
       repoName: 'ma',
-      rangeLabel: '未コミット',
+      rangeLabel: 'uncommitted',
       changes: changes,
       isReviewed: (p) => p == 'lib/a.dart',
       additionsOf: (p) => p == 'lib/a.dart' ? 5 : 2,
@@ -45,33 +45,33 @@ void main() {
       stateOf: (c) => states[c.id]!,
       focusSessions: 2,
     );
-    expect(out, '''## レビューまとめ（ma / 未コミット）
+    expect(out, '''## Review summary (ma / uncommitted)
 
-- 確認済み: 1 / 2 ファイル
-- 要注意: 1 ファイル
-- コメント: 3件（未送信 1・対応あり 1・解決済み 1）
-- 集中セッション: 2回
+- Reviewed: 1 / 2 files
+- Needs attention: 1 file
+- Notes: 3 (unsent 1 · addressed 1 · resolved 1)
+- Focus sessions: 2
 
-### 確認したファイル
+### Reviewed files
 - `lib/a.dart` (+5 −1)
 
-### 未確認のファイル
+### Unreviewed files
 - `lib/b.dart` (+2 −0)
 
-### 要注意の変更
-- `lib/b.dart`: テストのスキップ・依存関係の変更
+### Changes needing attention
+- `lib/b.dart`: skipped test · dependency change
 
-### コメント
-- `lib/a.dart:3` 名前を直して — 未送信
-- `lib/b.dart` ファイル全体: 全体を見直す — 対応あり
-- `lib/b.dart:9` ok — 解決済み
+### Notes
+- `lib/a.dart:3` 名前を直して — unsent
+- `lib/b.dart` whole file: 全体を見直す — addressed
+- `lib/b.dart:9` ok — resolved
 ''');
   });
 
   test('minimal summary omits optional lines and sections', () {
     final out = buildReviewSummary(
       repoName: 'r',
-      rangeLabel: 'mainから',
+      rangeLabel: 'since main',
       changes: const [ChangedFile(path: 'x', kind: ChangeKind.added)],
       isReviewed: (_) => false,
       additionsOf: (_) => 1,
@@ -81,11 +81,11 @@ void main() {
       stateOf: (_) => CommentState.unsent,
       focusSessions: 0,
     );
-    expect(out, '''## レビューまとめ（r / mainから）
+    expect(out, '''## Review summary (r / since main)
 
-- 確認済み: 0 / 1 ファイル
+- Reviewed: 0 / 1 files
 
-### 未確認のファイル
+### Unreviewed files
 - `x` (+1 −0)
 ''');
   });

@@ -30,7 +30,7 @@ void main() {
     await tester.tap(find.byKey(const Key('gutter-new-2')));
     await tester.pump();
     await tester.enterText(find.byType(TextField), 'fix this');
-    await tester.tap(find.text('コメント  ⌘⏎'));
+    await tester.tap(find.text('add note  ⌘⏎'));
     await tester.pump();
     expect(store.count, 1);
     final c = store.all.single;
@@ -93,12 +93,12 @@ void main() {
     final lines = List.generate(10, (i) => 'line${i + 1}');
     lines[4] = 'y';
     await tester.pumpWidget(view(diff: diff, loader: () async => lines));
-    expect(find.text('\u22ef 4行 \u22ef  クリックで展開'), findsOneWidget);
-    expect(find.text('\u22ef 以降を表示'), findsOneWidget);
+    expect(find.text('\u22ef 4 unchanged lines \u22ef'), findsOneWidget);
+    expect(find.text('\u22ef show more \u22ef'), findsOneWidget);
     await tester.tap(find.byKey(const Key('gap-0')));
     await tester.pumpAndSettle();
     expect(find.textContaining('line3', findRichText: true), findsOneWidget);
-    expect(find.text('\u22ef 4行 \u22ef  クリックで展開'), findsNothing);
+    expect(find.text('\u22ef 4 unchanged lines \u22ef'), findsNothing);
     await tester.tap(find.byKey(const Key('gap-1')));
     await tester.pumpAndSettle();
     expect(find.textContaining('line10', findRichText: true), findsOneWidget);
@@ -106,10 +106,10 @@ void main() {
 
   testWidgets('collapsedByDefault hides until revealed', (tester) async {
     await tester.pumpWidget(view(collapsed: true));
-    expect(find.text('生成されたファイルです'), findsOneWidget);
-    expect(find.text('1行追加・1行削除'), findsOneWidget);
+    expect(find.text('generated file'), findsOneWidget);
+    expect(find.text('+1 −1 lines'), findsOneWidget);
     expect(find.textContaining('new line', findRichText: true), findsNothing);
-    await tester.tap(find.text('差分を表示'));
+    await tester.tap(find.text('show diff'));
     await tester.pump();
     expect(find.textContaining('new line', findRichText: true), findsOneWidget);
   });

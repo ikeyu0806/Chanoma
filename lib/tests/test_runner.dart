@@ -45,7 +45,7 @@ class TestRunner extends ChangeNotifier {
       );
     } catch (e) {
       if (gen != _gen) return;
-      output = '実行できませんでした: $e';
+      output = 'Couldn\'t run: $e';
       status = TestRunStatus.failed;
       elapsed = DateTime.now().difference(startedAt!);
       notifyListeners();

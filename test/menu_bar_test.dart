@@ -8,7 +8,7 @@ void main() {
   const full = Duration(minutes: 25);
 
   test('menuBarTitle', () {
-    expect(menuBarTitle(FocusPhase.focus, false, full, full), '間');
+    expect(menuBarTitle(FocusPhase.focus, false, full, full), 'ma');
     expect(
       menuBarTitle(
         FocusPhase.focus,
@@ -16,7 +16,7 @@ void main() {
         const Duration(minutes: 12, seconds: 5),
         full,
       ),
-      '集中 12:05',
+      'focus 12:05',
     );
     expect(
       menuBarTitle(
@@ -25,7 +25,7 @@ void main() {
         const Duration(minutes: 4),
         const Duration(minutes: 5),
       ),
-      '外気浴 04:00',
+      'break 04:00',
     );
     expect(
       menuBarTitle(
@@ -51,10 +51,10 @@ void main() {
           .setMockMethodCallHandler(channel, null),
     );
     final bridge = MenuBarBridge(channel: channel);
-    await bridge.setTitle('間');
-    await bridge.setTitle('間');
-    await bridge.setTitle('集中 24:59');
-    expect(calls.map((c) => c.arguments), ['間', '集中 24:59']);
+    await bridge.setTitle('ma');
+    await bridge.setTitle('ma');
+    await bridge.setTitle('focus 24:59');
+    expect(calls.map((c) => c.arguments), ['ma', 'focus 24:59']);
   });
 
   test('incoming toggleTimer triggers handler', () async {

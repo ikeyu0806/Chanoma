@@ -5,9 +5,9 @@ import 'package:flutter/foundation.dart';
 enum FocusPhase { focus, rest, longRest }
 
 String focusPhaseLabel(FocusPhase p) => switch (p) {
-      FocusPhase.focus => '集中',
-      FocusPhase.rest => '外気浴',
-      FocusPhase.longRest => '長めの外気浴',
+      FocusPhase.focus => 'focus',
+      FocusPhase.rest => 'break',
+      FocusPhase.longRest => 'long break',
     };
 
 typedef PhaseEndCallback = void Function(FocusPhase finished, FocusPhase next);

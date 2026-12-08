@@ -25,8 +25,8 @@ class ChangesListView extends StatelessWidget {
       builder: (context, _) {
         if (!controller.isRepo) {
           return const EmptyState(
-            title: 'Gitリポジトリではありません',
-            message: '変更モードはGitで管理されたフォルダで使えます',
+            title: 'not a git repository',
+            message: 'Changes need a folder managed by git.',
           );
         }
         final changes = controller.changes;
@@ -36,8 +36,8 @@ class ChangesListView extends StatelessWidget {
               RangeSelector(controller),
               const Expanded(
                 child: EmptyState(
-                  title: '変更はありません',
-                  message: 'AIが変更を加えると、ここに表示されます',
+                  title: 'nothing changed',
+                  message: 'Changes made by AI will show up here.',
                 ),
               ),
             ],
@@ -65,7 +65,7 @@ class ChangesListView extends StatelessWidget {
                   Row(
                     children: [
                       Text(
-                        '${controller.reviewedCount} / ${controller.totalCount} 確認済み',
+                        '${controller.reviewedCount} / ${controller.totalCount} reviewed',
                         style: TextStyle(
                           fontSize: 11,
                           color: MaColors.type,
@@ -73,7 +73,7 @@ class ChangesListView extends StatelessWidget {
                       ),
                       const Spacer(),
                       Text(
-                        'j / k で移動',
+                        'j / k to move',
                         style: TextStyle(
                           fontSize: 11,
                           color: MaColors.textMuted,
@@ -94,7 +94,7 @@ class ChangesListView extends StatelessWidget {
                           ),
                           const SizedBox(width: 4),
                           Text(
-                            '要注意 ${controller.riskFileCount}件',
+                            '${controller.riskFileCount} to check',
                             style: TextStyle(
                               fontSize: 11,
                               color: MaColors.warning,
@@ -146,7 +146,7 @@ class ChangesListView extends StatelessWidget {
       child: Row(
         children: [
           Text(
-            '生成ファイル ($count)',
+            'generated ($count)',
             style: TextStyle(fontSize: 11, color: MaColors.textMuted),
           ),
           const Spacer(),
@@ -158,7 +158,7 @@ class ChangesListView extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 8),
             ),
             onPressed: controller.markAllGeneratedReviewed,
-            child: const Text('まとめて確認済み'),
+            child: const Text('mark all reviewed'),
           ),
         ],
       ),
@@ -176,7 +176,7 @@ class ChangesListView extends StatelessWidget {
     final severity = maxSeverity(risks);
     final riskLabels = {
       for (final f in risks) riskLabel(f.kind),
-    }.join('・');
+    }.join(' · ');
     final fileComments = [
       for (final c in comments.forPath(file.path))
         if (_stateOf(c) != CommentState.resolved) c,

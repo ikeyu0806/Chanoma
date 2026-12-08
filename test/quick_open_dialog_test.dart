@@ -27,7 +27,7 @@ void main() {
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
     expect(find.text('workspace_screen.dart'), findsOneWidget);
-    expect(find.text('変更'), findsOneWidget);
+    expect(find.text('changed'), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'wsc');
     await tester.pump();
     expect(find.text('main.dart'), findsNothing);

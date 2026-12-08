@@ -37,7 +37,7 @@ class _TestCommandDialogState extends State<_TestCommandDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       backgroundColor: MaColors.surface,
-      title: const Text('テストコマンド', style: TextStyle(fontSize: 16)),
+      title: const Text('test command', style: TextStyle(fontSize: 16)),
       content: SizedBox(
         width: 460,
         child: TextField(
@@ -46,7 +46,7 @@ class _TestCommandDialogState extends State<_TestCommandDialog> {
           onSubmitted: (_) => _save(),
           style: codeTextStyle(fontSize: 13),
           decoration: const InputDecoration(
-            helperText: '空にすると自動検出に戻ります',
+            helperText: 'Leave empty to auto-detect.',
             border: OutlineInputBorder(),
           ),
         ),
@@ -55,7 +55,7 @@ class _TestCommandDialogState extends State<_TestCommandDialog> {
         TextButton(
           style: TextButton.styleFrom(foregroundColor: MaColors.textSecondary),
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('キャンセル'),
+          child: const Text('cancel'),
         ),
         FilledButton(
           style: FilledButton.styleFrom(
@@ -64,7 +64,7 @@ class _TestCommandDialogState extends State<_TestCommandDialog> {
             elevation: 0,
           ),
           onPressed: _save,
-          child: const Text('保存'),
+          child: const Text('save'),
         ),
       ],
     );

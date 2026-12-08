@@ -124,7 +124,7 @@ void main() {
     expect(maxSeverity(flags), RiskSeverity.high);
     expect(maxSeverity([const RiskFlag(kind: RiskKind.todo)]), RiskSeverity.low);
     expect(maxSeverity(const []), isNull);
-    expect(riskLabel(RiskKind.secret), '秘密情報の可能性');
+    expect(riskLabel(RiskKind.secret), 'possible secret');
     expect(riskSeverity(RiskKind.dependency), RiskSeverity.medium);
   });
 }

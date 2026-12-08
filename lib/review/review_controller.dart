@@ -213,7 +213,7 @@ class ReviewController extends ChangeNotifier {
       ..clear()
       ..addAll(risks);
     _rangeError = base == null && range.kind == ReviewRangeKind.sinceBranch
-        ? 'ブランチ ${range.branch} との共通の祖先が見つかりません'
+        ? 'No common ancestor with branch ${range.branch}'
         : null;
     _commits = commits;
     _changes = changes;

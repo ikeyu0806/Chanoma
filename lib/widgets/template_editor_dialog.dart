@@ -44,7 +44,7 @@ class _TemplateEditorDialogState extends State<_TemplateEditorDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       backgroundColor: MaColors.surface,
-      title: const Text('定型文を編集', style: TextStyle(fontSize: 16)),
+      title: const Text('edit templates', style: TextStyle(fontSize: 16)),
       content: SizedBox(
         width: 460,
         child: TextField(
@@ -58,7 +58,7 @@ class _TemplateEditorDialogState extends State<_TemplateEditorDialog> {
             color: MaColors.text,
           ),
           decoration: const InputDecoration(
-            helperText: '1行に1つずつ書きます',
+            helperText: 'One template per line.',
             border: OutlineInputBorder(),
           ),
         ),
@@ -67,7 +67,7 @@ class _TemplateEditorDialogState extends State<_TemplateEditorDialog> {
         TextButton(
           style: TextButton.styleFrom(foregroundColor: MaColors.textSecondary),
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('キャンセル'),
+          child: const Text('cancel'),
         ),
         FilledButton(
           style: FilledButton.styleFrom(
@@ -76,7 +76,7 @@ class _TemplateEditorDialogState extends State<_TemplateEditorDialog> {
             elevation: 0,
           ),
           onPressed: _save,
-          child: const Text('保存'),
+          child: const Text('save'),
         ),
       ],
     );

@@ -28,18 +28,18 @@ void main() {
       ),
       ReviewComment(id: 'c4', path: 'b.py', body: 'a\nb'),
     ]);
-    expect(out, '''以下のレビューコメントに対応してください。
+    expect(out, '''Please address the following review notes.
 
 ## app.py
 
-- ファイル全体: 全体的に見直して
+- Whole file: 全体的に見直して
 
 - `app.py:3`
   > return f"hello {name}"
 
   f文字列は不要
 
-- `app.py` 削除された行（旧3行目）
+- `app.py` removed line (old line 3)
   > return "hi " + name
 
   1行目
@@ -47,7 +47,7 @@ void main() {
 
 ## b.py
 
-- ファイル全体: a
+- Whole file: a
   b
 ''');
   });

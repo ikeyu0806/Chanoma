@@ -55,7 +55,7 @@ class _FindBarState extends State<FindBar> {
       listenable: c,
       builder: (context, _) {
         final status = c.matchCount == 0
-            ? '0件'
+            ? '0 results'
             : '${c.currentIndex + 1} / ${c.matchCount}';
         return CallbackShortcuts(
           bindings: {
@@ -84,7 +84,7 @@ class _FindBarState extends State<FindBar> {
                     onChanged: c.setQuery,
                     style: TextStyle(fontSize: 13, color: MaColors.text),
                     decoration: InputDecoration.collapsed(
-                      hintText: '検索',
+                      hintText: 'find',
                       hintStyle: TextStyle(
                         fontSize: 13,
                         color: MaColors.textMuted,

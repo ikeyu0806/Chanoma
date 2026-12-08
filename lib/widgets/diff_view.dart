@@ -573,8 +573,8 @@ class _DiffViewState extends State<DiffView> {
           addLines(g.lines, g.spans);
         } else {
           final label = gap.end == null
-              ? '\u22ef 以降を表示'
-              : '\u22ef ${gap.end! - gap.start + 1}行 \u22ef  クリックで展開';
+              ? '\u22ef show more \u22ef'
+              : '\u22ef ${gap.end! - gap.start + 1} unchanged lines \u22ef';
           rows.add((_) => _GapRow(
                 key: Key('gap-$h'),
                 label: label,
@@ -597,7 +597,7 @@ class _DiffViewState extends State<DiffView> {
             child: Padding(
               padding: EdgeInsets.fromLTRB(56, 16, 16, 4),
               child: Text(
-                'この差分に表示できないコメント',
+                'notes that can\'t be shown in this diff',
                 style: TextStyle(fontSize: 11, color: MaColors.textMuted),
               ),
             ),
@@ -633,10 +633,10 @@ class _DiffViewState extends State<DiffView> {
     if (widget.collapsedByDefault && !_revealed) {
       _reportMatchCount(0);
       return EmptyState(
-        title: '生成されたファイルです',
+        title: 'generated file',
         message:
-            '${widget.diff.additions}行追加・${widget.diff.deletions}行削除',
-        actionLabel: '差分を表示',
+            '+${widget.diff.additions} −${widget.diff.deletions} lines',
+        actionLabel: 'show diff',
         onAction: () => setState(() => _revealed = true),
       );
     }
@@ -645,8 +645,8 @@ class _DiffViewState extends State<DiffView> {
       builder: (context, _) {
         final noLines = widget.diff.isBinary || widget.diff.hunks.isEmpty;
         final message = widget.diff.isBinary
-            ? 'バイナリファイルの差分は表示できません'
-            : 'テキストの差分はありません';
+            ? 'Diffs of binary files can\'t be shown.'
+            : 'No text changes.';
         final rows = _rows();
         if (noLines && rows.isEmpty) {
           return EmptyState(title: message);

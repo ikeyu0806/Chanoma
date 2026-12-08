@@ -3,9 +3,9 @@ import 'package:ma/git/review_range.dart';
 
 void main() {
   test('labels', () {
-    expect(const ReviewRange.uncommitted().label, '未コミット');
-    expect(const ReviewRange.lastCommits(3).label, '直近3コミット');
-    expect(const ReviewRange.sinceBranch('main').label, 'mainから');
+    expect(const ReviewRange.uncommitted().label, 'uncommitted');
+    expect(const ReviewRange.lastCommits(3).label, 'last 3 commits');
+    expect(const ReviewRange.sinceBranch('main').label, 'since main');
   });
 
   test('json round-trip', () {

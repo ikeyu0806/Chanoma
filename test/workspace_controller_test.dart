@@ -51,7 +51,7 @@ void main() {
   test('binary file sets error', () async {
     await c.openFolder(dir.path);
     await c.selectFile(p.join(dir.path, 'bin.dat'));
-    expect(c.fileError, 'バイナリファイルは表示できません');
+    expect(c.fileError, 'Binary files can\'t be shown');
     expect(c.fileContent, isNull);
   });
 

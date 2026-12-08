@@ -50,7 +50,7 @@ class _TestPanelState extends State<TestPanel> {
             ? DateTime.now().difference(r.startedAt!)
             : null);
     if (d == null) return '';
-    return '${(d.inMilliseconds / 1000).toStringAsFixed(1)}秒';
+    return '${(d.inMilliseconds / 1000).toStringAsFixed(1)}s';
   }
 
   Widget _statusIcon(TestRunStatus status) {
@@ -147,7 +147,7 @@ class _TestPanelState extends State<TestPanel> {
                       const SizedBox(width: 8),
                       Flexible(
                         child: Text(
-                          widget.command ?? 'テストコマンドが見つかりません',
+                          widget.command ?? 'No test command found',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: codeTextStyle(fontSize: 12),
@@ -164,16 +164,16 @@ class _TestPanelState extends State<TestPanel> {
                       const Spacer(),
                       _iconButton(
                         Icons.edit_outlined,
-                        'コマンドを変更',
+                        'change command',
                         widget.onEditCommand,
                       ),
                       _iconButton(
                         running ? Icons.stop : Icons.play_arrow,
-                        running ? '停止' : '実行 ⌘R',
+                        running ? 'stop' : 'run ⌘R',
                         running ? r.stop : widget.onRun,
                         key: const Key('test-run-button'),
                       ),
-                      _iconButton(Icons.close, '閉じる', widget.onClose),
+                      _iconButton(Icons.close, 'Close', widget.onClose),
                     ],
                   ),
                 ),

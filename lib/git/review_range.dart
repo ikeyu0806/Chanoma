@@ -19,11 +19,11 @@ class ReviewRange {
   String get label {
     switch (kind) {
       case ReviewRangeKind.uncommitted:
-        return '未コミット';
+        return 'uncommitted';
       case ReviewRangeKind.lastCommits:
-        return '直近$countコミット';
+        return 'last $count ${count == 1 ? 'commit' : 'commits'}';
       case ReviewRangeKind.sinceBranch:
-        return '$branchから';
+        return 'since $branch';
     }
   }
 

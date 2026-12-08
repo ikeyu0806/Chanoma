@@ -66,7 +66,7 @@ class _MarkdownDiffViewState extends State<MarkdownDiffView> {
           );
         }
         if (blocks.every((b) => b.change == BlockChange.same)) {
-          return const EmptyState(title: '文書に変更はありません');
+          return const EmptyState(title: 'document unchanged');
         }
         final styleSheet = maMarkdownStyleSheet();
         final builders = maMarkdownBuilders();
@@ -158,13 +158,13 @@ class _Legend extends StatelessWidget {
       children: [
         swatch(MaColors.addedBg, MaColors.added),
         const SizedBox(width: 4),
-        Text('追加', style: style),
+        Text('added', style: style),
         const SizedBox(width: 12),
         swatch(MaColors.removedBg, MaColors.removed),
         const SizedBox(width: 4),
-        Text('削除', style: style),
+        Text('removed', style: style),
         const SizedBox(width: 16),
-        Text('段落単位で比較しています', style: style),
+        Text('compared paragraph by paragraph', style: style),
       ],
     );
   }

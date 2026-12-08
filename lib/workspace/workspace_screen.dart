@@ -218,7 +218,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
   }
 
   Future<void> _openFolder() async {
-    final path = await getDirectoryPath(confirmButtonText: '開く');
+    final path = await getDirectoryPath(confirmButtonText: 'Open');
     if (path != null) await _loadFolder(path);
   }
 
@@ -322,15 +322,15 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
         final Color fg;
         switch (_tests.status) {
           case TestRunStatus.passed:
-            label = 'テスト ✓';
+            label = 'tests ✓';
             bg = MaColors.accentSoft;
             fg = MaColors.accentText;
           case TestRunStatus.failed:
-            label = 'テスト ✗';
+            label = 'tests ✗';
             bg = MaColors.removedBg;
             fg = MaColors.removed;
           case TestRunStatus.running:
-            label = 'テスト実行中…';
+            label = 'running tests…';
             bg = MaColors.selection;
             fg = MaColors.selectionText;
           case TestRunStatus.idle:
@@ -387,7 +387,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     final messenger = ScaffoldMessenger.of(context);
     final unsent = _comments.unsent;
     if (unsent.isEmpty) {
-      messenger.showSnackBar(_snackBar('まだ送っていないコメントはありません'));
+      messenger.showSnackBar(_snackBar('No unsent notes'));
       return;
     }
     final n = unsent.length;
@@ -396,7 +396,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     _stats.recordCommentsSent(n);
     messenger
       ..hideCurrentSnackBar()
-      ..showSnackBar(_snackBar('$n件の指摘をコピーしました。Claude Codeに貼り付けてください'));
+      ..showSnackBar(_snackBar('Copied $n ${n == 1 ? 'note' : 'notes'}. Paste ${n == 1 ? 'it' : 'them'} into Claude Code.'));
   }
 
   Future<void> _editTemplates() async {
@@ -593,7 +593,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
                                   Icons.summarize_outlined,
                                   size: 14,
                                 ),
-                                label: const Text('まとめ'),
+                                label: const Text('summary'),
                                 onPressed: _showSummary,
                               ),
                               const SizedBox(width: 6),
@@ -614,20 +614,20 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
                                 ),
                                 icon: const Icon(Icons.content_copy, size: 14),
                                 label: Text(
-                                  '指摘をAIへコピー (${_comments.unsent.length})',
+                                  'copy notes (${_comments.unsent.length})',
                                 ),
                                 onPressed: _copyPrompt,
                               ),
                               const SizedBox(width: 12),
                             ],
                             _pill(
-                              '変更',
+                              'changes',
                               _mode == _Mode.changes,
                               () => setState(() => _mode = _Mode.changes),
                             ),
                             const SizedBox(width: 4),
                             _pill(
-                              'ファイル',
+                              'files',
                               _mode == _Mode.files,
                               () => setState(() => _mode = _Mode.files),
                             ),
@@ -642,7 +642,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
                               MaThemeMode.night => Icons.dark_mode_outlined,
                             }),
                             tooltip:
-                                'テーマ: ${themeModeLabel(themeController.mode)}（クリックで切替）',
+                                'Theme: ${themeModeLabel(themeController.mode)} (click to switch)',
                             onPressed: themeController.cycleMode,
                           ),
                           const SizedBox(width: 4),
@@ -651,7 +651,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
                               Icons.folder_open_outlined,
                               size: 16,
                             ),
-                            label: const Text('フォルダを開く'),
+                            label: const Text('open folder'),
                             onPressed: _openFolder,
                           ),
                         ],
@@ -814,16 +814,16 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     final selected = c.selectedPath;
     if (c.rootPath == null) {
       return EmptyState(
-        title: 'フォルダを開いてレビューを始めましょう',
-        message: '⌘O でもフォルダを開けます',
-        actionLabel: 'フォルダを開く',
+        title: 'open a folder to begin',
+        message: '⌘O also opens a folder.',
+        actionLabel: 'open folder',
         onAction: _openFolder,
       );
     }
     if (selected == null) {
       return const EmptyState(
-        title: 'ファイルを選んでください',
-        message: '左のツリーから確認したいファイルを選びます',
+        title: 'no file selected',
+        message: 'Pick a file from the tree on the left.',
       );
     }
     if (c.isLoadingFile) {
@@ -857,13 +857,13 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
               const Spacer(),
               if (isMd) ...[
                 _pill(
-                  'プレビュー',
+                  'preview',
                   !_showMarkdownSource,
                   () => setState(() => _showMarkdownSource = false),
                 ),
                 const SizedBox(width: 4),
                 _pill(
-                  'ソース',
+                  'source',
                   _showMarkdownSource,
                   () => setState(() => _showMarkdownSource = true),
                 ),
@@ -884,21 +884,21 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     final r = _review;
     if (_workspace.rootPath == null) {
       return EmptyState(
-        title: 'フォルダを開いてレビューを始めましょう',
-        message: '⌘O でもフォルダを開けます',
-        actionLabel: 'フォルダを開く',
+        title: 'open a folder to begin',
+        message: '⌘O also opens a folder.',
+        actionLabel: 'open folder',
         onAction: _openFolder,
       );
     }
     if (!r.isRepo) {
       return const EmptyState(
-        title: 'Gitリポジトリではありません',
-        message: '⌘2 でファイル表示に切り替えられます',
+        title: 'not a git repository',
+        message: '⌘2 switches to the file view.',
       );
     }
     final selected = r.selectedPath;
     if (selected == null) {
-      return const EmptyState(title: '確認するファイルはありません');
+      return const EmptyState(title: 'nothing to review');
     }
     final reviewed = r.isReviewed(selected);
     final isMd = isMarkdownPath(selected);
@@ -944,13 +944,13 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
               ),
               if (isMd) ...[
                 _pill(
-                  '整形',
+                  'rendered',
                   _mdDiffRendered,
                   () => setState(() => _mdDiffRendered = true),
                 ),
                 const SizedBox(width: 4),
                 _pill(
-                  '差分',
+                  'diff',
                   !_mdDiffRendered,
                   () => setState(() => _mdDiffRendered = false),
                 ),
@@ -960,7 +960,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
                 iconSize: 16,
                 visualDensity: VisualDensity.compact,
                 color: MaColors.textSecondary,
-                tooltip: _sideBySide ? '1列で表示' : '左右に並べる',
+                tooltip: _sideBySide ? 'Unified' : 'Side by side',
                 icon: Icon(
                   _sideBySide
                       ? Icons.view_agenda_outlined
@@ -977,7 +977,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
                         color: _showAiNotes
                             ? MaColors.accentText
                             : MaColors.textSecondary,
-                        tooltip: _showAiNotes ? 'AIのメモを隠す' : 'AIのメモを表示',
+                        tooltip: _showAiNotes ? 'Hide Claude\'s notes' : 'Show Claude\'s notes',
                         icon: const Icon(Icons.smart_toy_outlined),
                         onPressed: _toggleAiNotes,
                       )
@@ -993,7 +993,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
                     shape: const StadiumBorder(),
                   ),
                   icon: const Icon(Icons.add_comment_outlined, size: 14),
-                  label: const Text('ファイルにコメント'),
+                  label: const Text('note on file'),
                   onPressed: () => setState(() => _fileCommentRequest++),
                 ),
                 const SizedBox(width: 6),
@@ -1016,10 +1016,10 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
                         children: [
                           Icon(Icons.check, size: 14),
                           SizedBox(width: 4),
-                          Text('確認済み'),
+                          Text('reviewed'),
                         ],
                       )
-                    : const Text('確認済みにする  ⌘⏎'),
+                    : const Text('mark reviewed  ⌘⏎'),
               ),
             ],
           ),

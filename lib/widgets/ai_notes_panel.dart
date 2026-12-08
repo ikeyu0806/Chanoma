@@ -12,7 +12,7 @@ String _timeLabel(AiEditNote n, {DateTime? now}) {
   final sameDay =
       t.year == today.year && t.month == today.month && t.day == today.day;
   final base = sameDay ? hm : '${t.month}/${t.day} $hm';
-  return n.isSubagent ? '$base · サブエージェント' : base;
+  return n.isSubagent ? '$base · subagent' : base;
 }
 
 /// What the AI was asked and how it explained its edit to the shown file.
@@ -54,7 +54,7 @@ class _AiNotesPanelState extends State<AiNotesPanel> {
               ),
               const SizedBox(width: 6),
               Text(
-                'AIのメモ',
+                'claude\'s notes',
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w500,
@@ -82,13 +82,13 @@ class _AiNotesPanelState extends State<AiNotesPanel> {
                     padding: const EdgeInsets.symmetric(horizontal: 10),
                   ),
                   onPressed: () => setState(() => _showOlder = !_showOlder),
-                  child: Text('他${older.length}件'),
+                  child: Text('${older.length} older'),
                 ),
             ],
           ),
           const SizedBox(height: 6),
           Text(
-            '依頼',
+            'prompt',
             style: TextStyle(fontSize: 11, color: MaColors.textMuted),
           ),
           const SizedBox(height: 2),
@@ -123,7 +123,7 @@ class _AiNotesPanelState extends State<AiNotesPanel> {
                   padding: const EdgeInsets.symmetric(horizontal: 8),
                 ),
                 onPressed: () => setState(() => _expanded = !_expanded),
-                child: Text(_expanded ? '閉じる' : 'もっと見る'),
+                child: Text(_expanded ? 'less' : 'more'),
               ),
             ),
           if (_showOlder && older.isNotEmpty) ...[

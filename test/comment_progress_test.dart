@@ -35,9 +35,9 @@ void main() {
   });
 
   test('labels', () {
-    expect(commentStateLabel(CommentState.unsent), '未送信');
-    expect(commentStateLabel(CommentState.waiting), '対応待ち');
-    expect(commentStateLabel(CommentState.addressed), '対応あり');
-    expect(commentStateLabel(CommentState.resolved), '解決済み');
+    expect(commentStateLabel(CommentState.unsent), 'unsent');
+    expect(commentStateLabel(CommentState.waiting), 'waiting');
+    expect(commentStateLabel(CommentState.addressed), 'addressed');
+    expect(commentStateLabel(CommentState.resolved), 'resolved');
   });
 }

@@ -19,14 +19,14 @@ void main() {
     expect(find.text('old paragraph'), findsOneWidget);
     expect(find.text('new paragraph'), findsOneWidget);
     expect(find.text('keep'), findsOneWidget);
-    expect(find.text('追加'), findsOneWidget);
-    expect(find.text('削除'), findsOneWidget);
-    expect(find.text('段落単位で比較しています'), findsOneWidget);
+    expect(find.text('added'), findsOneWidget);
+    expect(find.text('removed'), findsOneWidget);
+    expect(find.text('compared paragraph by paragraph'), findsOneWidget);
   });
 
   testWidgets('shows empty state when unchanged', (tester) async {
     await tester.pumpWidget(_app('same', 'same'));
     await tester.pumpAndSettle();
-    expect(find.text('文書に変更はありません'), findsOneWidget);
+    expect(find.text('document unchanged'), findsOneWidget);
   });
 }

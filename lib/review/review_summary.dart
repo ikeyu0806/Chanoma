@@ -31,48 +31,48 @@ String buildReviewSummary({
       if (_isRisky(risksOf(c.path))) c,
   ];
 
-  final buf = StringBuffer('## レビューまとめ（$repoName / $rangeLabel）\n\n');
-  buf.write('- 確認済み: ${reviewed.length} / ${changes.length} ファイル\n');
-  if (risky.isNotEmpty) buf.write('- 要注意: ${risky.length} ファイル\n');
+  final buf = StringBuffer('## Review summary ($repoName / $rangeLabel)\n\n');
+  buf.write('- Reviewed: ${reviewed.length} / ${changes.length} files\n');
+  if (risky.isNotEmpty) buf.write('- Needs attention: ${risky.length} ${risky.length == 1 ? 'file' : 'files'}\n');
   if (comments.isNotEmpty) {
     final parts = commentCountsLine(
       comments.map(stateOf),
       includeResolved: true,
     );
-    buf.write('- コメント: ${comments.length}件（$parts）\n');
+    buf.write('- Notes: ${comments.length} ($parts)\n');
   }
-  if (focusSessions > 0) buf.write('- 集中セッション: $focusSessions回\n');
+  if (focusSessions > 0) buf.write('- Focus sessions: $focusSessions\n');
 
   if (reviewed.isNotEmpty) {
-    buf.write('\n### 確認したファイル\n');
+    buf.write('\n### Reviewed files\n');
     for (final c in reviewed) {
       buf.write('- ${stat(c.path)}\n');
     }
   }
   if (unreviewed.isNotEmpty) {
-    buf.write('\n### 未確認のファイル\n');
+    buf.write('\n### Unreviewed files\n');
     for (final c in unreviewed) {
       buf.write('- ${stat(c.path)}\n');
     }
   }
   if (risky.isNotEmpty) {
-    buf.write('\n### 要注意の変更\n');
+    buf.write('\n### Changes needing attention\n');
     for (final c in risky) {
       final labels = <String>[];
       for (final f in risksOf(c.path)) {
         final l = riskLabel(f.kind);
         if (!labels.contains(l)) labels.add(l);
       }
-      buf.write('- `${c.path}`: ${labels.join('・')}\n');
+      buf.write('- `${c.path}`: ${labels.join(' · ')}\n');
     }
   }
   if (comments.isNotEmpty) {
-    buf.write('\n### コメント\n');
+    buf.write('\n### Notes\n');
     for (final c in comments) {
       final first = c.body.split('\n').first;
       final label = commentStateLabel(stateOf(c));
       if (c.isFileLevel) {
-        buf.write('- `${c.path}` ファイル全体: $first — $label\n');
+        buf.write('- `${c.path}` whole file: $first — $label\n');
       } else {
         buf.write('- `${c.path}:${c.line}` $first — $label\n');
       }

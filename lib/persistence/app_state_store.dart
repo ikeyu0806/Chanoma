@@ -104,12 +104,12 @@ class AppStateStore {
       _updateSettings('textScale', scale);
 
   static const defaultCommentTemplates = [
-    'テストを追加してください',
-    'エッジケース（空・null・境界値）を確認してください',
-    'もっとシンプルに書けないか検討してください',
-    'エラー処理を追加してください',
-    '命名を分かりやすくしてください',
-    'この変更の意図を説明してください',
+    'Add a test for this',
+    'Check edge cases (empty, null, boundaries)',
+    'Could this be simpler?',
+    'Handle the error here',
+    'Use a clearer name',
+    'Explain the intent of this change',
   ];
 
   Future<List<String>> loadCommentTemplates() async {
