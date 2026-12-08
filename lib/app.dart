@@ -4,7 +4,7 @@ import 'persistence/app_state_store.dart';
 import 'theme/ma_theme.dart';
 import 'theme/ma_theme_scope.dart';
 import 'theme/theme_controller.dart';
-import 'workspace/workspace_screen.dart';
+import 'workspace/app_shell.dart';
 
 class MaApp extends StatelessWidget {
   const MaApp({
@@ -28,7 +28,7 @@ class MaApp extends StatelessWidget {
           title: 'Chanoma',
           debugShowCheckedModeBanner: false,
           theme: buildMaTheme(),
-          home: WorkspaceScreen(
+          home: AppShell(
             initialFolder: initialFolder,
             stateStore: stateStore,
           ),

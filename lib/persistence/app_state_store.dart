@@ -65,6 +65,16 @@ class AppStateStore {
   Future<void> saveLastFolder(String path) =>
       _updateSettings('lastFolder', path);
 
+  /// The saved window layout (tabs and panes) as JSON, or null.
+  Future<Map<String, dynamic>?> loadLayout() async {
+    final json = await _readSettings();
+    final v = json['layout'];
+    return v is Map<String, dynamic> ? v : null;
+  }
+
+  Future<void> saveLayout(Map<String, Object?> layout) =>
+      _updateSettings('layout', layout);
+
   Future<bool> loadSideBySide() async {
     final json = await _readSettings();
     return json['sideBySide'] == true;

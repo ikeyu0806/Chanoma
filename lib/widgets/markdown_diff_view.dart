@@ -79,14 +79,13 @@ class _MarkdownDiffViewState extends State<MarkdownDiffView> {
             ),
             Expanded(
               child: ListView.builder(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 40, vertical: 28),
-                itemCount: blocks.length,
-                itemBuilder: (context, i) => _block(
-                  blocks[i],
-                  styleSheet,
-                  builders,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 40,
+                  vertical: 28,
                 ),
+                itemCount: blocks.length,
+                itemBuilder: (context, i) =>
+                    _block(blocks[i], styleSheet, builders),
               ),
             ),
           ],
@@ -130,8 +129,9 @@ class _MarkdownDiffViewState extends State<MarkdownDiffView> {
             padding: const EdgeInsets.fromLTRB(14, 6, 10, 6),
             decoration: BoxDecoration(
               color: MaColors.removedBg,
-              border:
-                  Border(left: BorderSide(color: MaColors.removed, width: 3)),
+              border: Border(
+                left: BorderSide(color: MaColors.removed, width: 3),
+              ),
             ),
             child: body,
           ),
@@ -147,13 +147,13 @@ class _Legend extends StatelessWidget {
   Widget build(BuildContext context) {
     final style = TextStyle(fontSize: 11, color: MaColors.textMuted);
     Widget swatch(Color c, Color border) => Container(
-          width: 10,
-          height: 10,
-          decoration: BoxDecoration(
-            color: c,
-            border: Border.all(color: border, width: 0.5),
-          ),
-        );
+      width: 10,
+      height: 10,
+      decoration: BoxDecoration(
+        color: c,
+        border: Border.all(color: border, width: 0.5),
+      ),
+    );
     return Row(
       children: [
         swatch(MaColors.addedBg, MaColors.added),
@@ -164,7 +164,14 @@ class _Legend extends StatelessWidget {
         const SizedBox(width: 4),
         Text('removed', style: style),
         const SizedBox(width: 16),
-        Text('compared paragraph by paragraph', style: style),
+        Flexible(
+          child: Text(
+            'compared paragraph by paragraph',
+            style: style,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
       ],
     );
   }

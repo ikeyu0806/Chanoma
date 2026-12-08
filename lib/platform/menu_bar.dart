@@ -41,6 +41,17 @@ class MenuBarBridge {
     }
   }
 
+  /// Closes the native window (the app quits with its last window).
+  Future<void> closeWindow() async {
+    try {
+      await _channel.invokeMethod<void>('closeWindow');
+    } on MissingPluginException {
+      // Not running under the macOS runner.
+    } on PlatformException {
+      // Ignore.
+    }
+  }
+
   void setToggleHandler(VoidCallback onToggle) {
     _channel.setMethodCallHandler((call) async {
       if (call.method == 'toggleTimer') {

@@ -50,6 +50,11 @@ class MainFlutterWindow: NSWindow {
           self?.statusItem?.button?.title = title
           result(nil)
         }
+      } else if call.method == "closeWindow" {
+        DispatchQueue.main.async {
+          self?.performClose(nil)
+          result(nil)
+        }
       } else {
         result(FlutterMethodNotImplemented)
       }

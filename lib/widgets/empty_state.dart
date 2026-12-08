@@ -20,42 +20,46 @@ class EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Scales down in narrow or short panes instead of overflowing.
     return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const EnsoMark(30),
-          const SizedBox(height: 14),
-          Text(
-            title,
-            textAlign: TextAlign.center,
-            style: accentTextStyle(fontSize: 24),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const EnsoMark(30),
+              const SizedBox(height: 14),
+              Text(
+                title,
+                textAlign: TextAlign.center,
+                style: accentTextStyle(fontSize: 24),
+              ),
+              if (message != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  message!,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 13, color: MaColors.textSecondary),
+                ),
+              ],
+              if (actionLabel != null) ...[
+                const SizedBox(height: 20),
+                FilledButton(
+                  onPressed: onAction,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: MaColors.accentSoft,
+                    foregroundColor: MaColors.accentText,
+                    shape: const StadiumBorder(),
+                    elevation: 0,
+                  ),
+                  child: Text(actionLabel!),
+                ),
+              ],
+            ],
           ),
-          if (message != null) ...[
-            const SizedBox(height: 8),
-            Text(
-              message!,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 13,
-                color: MaColors.textSecondary,
-              ),
-            ),
-          ],
-          if (actionLabel != null) ...[
-            const SizedBox(height: 20),
-            FilledButton(
-              onPressed: onAction,
-              style: FilledButton.styleFrom(
-                backgroundColor: MaColors.accentSoft,
-                foregroundColor: MaColors.accentText,
-                shape: const StadiumBorder(),
-                elevation: 0,
-              ),
-              child: Text(actionLabel!),
-            ),
-          ],
-        ],
+        ),
       ),
     );
   }

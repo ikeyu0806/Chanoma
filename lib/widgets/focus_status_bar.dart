@@ -56,7 +56,7 @@ class FocusStatusBar extends StatelessWidget {
           child: Row(
             children: [
               Tooltip(
-                message: '⌘T start / pause',
+                message: '⌘⌃T start / pause',
                 child: Material(
                   color: bg,
                   shape: RoundedRectangleBorder(

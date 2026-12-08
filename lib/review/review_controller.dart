@@ -11,10 +11,60 @@ import 'generated_files.dart';
 import 'risk_detector.dart';
 import 'stable_hash.dart';
 
+/// The "reviewed" marks of one repository (path -> hash of the reviewed
+/// diff). Panes showing the same repository share one instance, so a mark
+/// made in one pane shows up in the others and is saved once.
+class ReviewedMarks extends ChangeNotifier {
+  ReviewedMarks([Map<String, String> initial = const {}])
+    : _hashes = Map.of(initial);
+
+  final Map<String, String> _hashes;
+  int _users = 0;
+
+  Map<String, String> get hashes => Map.unmodifiable(_hashes);
+
+  /// Number of controllers currently showing these marks.
+  int get users => _users;
+
+  void replace(Map<String, String> hashes) {
+    _hashes
+      ..clear()
+      ..addAll(hashes);
+    notifyListeners();
+  }
+
+  /// Tells every listener the marks changed.
+  void touch() => notifyListeners();
+}
+
 class ReviewController extends ChangeNotifier {
-  ReviewController({GitService? git}) : _git = git ?? GitService();
+  ReviewController({GitService? git, ReviewedMarks? marks})
+    : _git = git ?? GitService(),
+      _marks = marks ?? ReviewedMarks() {
+    _attach(_marks);
+  }
 
   final GitService _git;
+  ReviewedMarks _marks;
+
+  /// The marks this controller reads and writes.
+  ReviewedMarks get marks => _marks;
+
+  void _attach(ReviewedMarks marks) {
+    marks._users++;
+    marks.addListener(notifyListeners);
+  }
+
+  void _detach(ReviewedMarks marks) {
+    marks._users--;
+    marks.removeListener(notifyListeners);
+  }
+
+  @override
+  void dispose() {
+    _detach(_marks);
+    super.dispose();
+  }
 
   /// Called with the number of files newly marked as reviewed.
   void Function(int count)? onReviewed;
@@ -36,7 +86,7 @@ class ReviewController extends ChangeNotifier {
   final Map<String, ParsedDiff> _parsed = {};
   final Map<String, String> _diffHashes = {};
   final Map<String, List<RiskFlag>> _risks = {};
-  final Map<String, String> _reviewedHash = {};
+  Map<String, String> get _reviewedHash => _marks._hashes;
   String? _base;
 
   String? get repoRoot => _repoRoot;
@@ -82,22 +132,26 @@ class ReviewController extends ChangeNotifier {
 
   Map<String, String> get reviewedHashes => Map.unmodifiable(_reviewedHash);
 
-  void restoreReviewed(Map<String, String> hashes) {
-    _reviewedHash
-      ..clear()
-      ..addAll(hashes);
-    notifyListeners();
-  }
+  void restoreReviewed(Map<String, String> hashes) => _marks.replace(hashes);
 
   int get reviewedCount => _changes.where((c) => isReviewed(c.path)).length;
   int get totalCount => _changes.length;
   double get progress => totalCount == 0 ? 0 : reviewedCount / totalCount;
 
+  /// Opens [folder]. With [marks], the reviewed marks are shared with other
+  /// controllers; otherwise a fresh set seeded from [reviewed] is used.
   Future<void> open(
     String folder, {
     Map<String, String> reviewed = const {},
+    ReviewedMarks? marks,
     ReviewRange range = const ReviewRange.uncommitted(),
   }) async {
+    final next = marks ?? ReviewedMarks(reviewed);
+    if (!identical(next, _marks)) {
+      _detach(_marks);
+      _marks = next;
+      _attach(next);
+    }
     _generation++;
     _range = range;
     _commits = const [];
@@ -116,9 +170,6 @@ class ReviewController extends ChangeNotifier {
     _diffHashes.clear();
     _risks.clear();
     _base = null;
-    _reviewedHash
-      ..clear()
-      ..addAll(reviewed);
     final gen = _generation;
     final root = await _git.repoRoot(folder);
     if (gen != _generation) return;
@@ -238,7 +289,11 @@ class ReviewController extends ChangeNotifier {
       ..clear()
       ..addAll({for (final e in rawDiffs.entries) e.key: stableHash(e.value)});
     final paths = changes.map((c) => c.path).toSet();
-    _reviewedHash.removeWhere((path, _) => !paths.contains(path));
+    // Only prune when nobody else shares the marks: another pane may show a
+    // different range, where these paths are still changed.
+    if (_marks.users <= 1) {
+      _reviewedHash.removeWhere((path, _) => !paths.contains(path));
+    }
 
     if (_selectedPath == null || !paths.contains(_selectedPath)) {
       _selectedPath = null;
@@ -286,7 +341,7 @@ class ReviewController extends ChangeNotifier {
         onReviewed?.call(1);
       }
     }
-    notifyListeners();
+    _marks.touch();
   }
 
   void markAllGeneratedReviewed() {
@@ -299,7 +354,7 @@ class ReviewController extends ChangeNotifier {
       _reviewedHash[c.path] = h;
     }
     if (newly > 0) onReviewed?.call(newly);
-    notifyListeners();
+    _marks.touch();
   }
 
   void markReviewedAndNext() {
@@ -322,7 +377,7 @@ class ReviewController extends ChangeNotifier {
         }
       }
     }
-    notifyListeners();
+    _marks.touch();
   }
 
   /// The file's content on the base side of the current range ('' when it did
