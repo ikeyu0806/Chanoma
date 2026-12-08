@@ -125,8 +125,11 @@ class StatsController extends ChangeNotifier {
   Timer? _saveTimer;
   bool _dirty = false;
 
+  bool _disposed = false;
+
   Future<void> load() async {
     final loaded = await _store.load();
+    if (_disposed) return;
     // Keep anything recorded while loading.
     loaded.forEach((k, v) {
       final cur = _days[k];
@@ -194,6 +197,7 @@ class StatsController extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
     unawaited(flush());
     super.dispose();
   }

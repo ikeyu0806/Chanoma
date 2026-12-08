@@ -55,6 +55,12 @@ class WorkspaceController extends ChangeNotifier {
 
   /// Expands every ancestor directory of [absolutePath] and selects it.
   Future<void> revealFile(String absolutePath) async {
+    await expandTo(absolutePath);
+    await selectFile(absolutePath);
+  }
+
+  /// Expands every ancestor directory of [absolutePath] (no selection).
+  Future<void> expandTo(String absolutePath) async {
     final root = _rootPath;
     if (root == null) return;
     final dirs = <String>[];
@@ -67,7 +73,6 @@ class WorkspaceController extends ChangeNotifier {
       if (_rootPath != root) return;
       if (!_expanded.contains(d)) await toggleDirectory(d);
     }
-    await selectFile(absolutePath);
   }
 
   bool isExpanded(String dirPath) => _expanded.contains(dirPath);
@@ -161,39 +166,42 @@ class WorkspaceController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<(String?, String?)> _readFile(String path) async {
-    String? content;
-    String? error;
-    try {
-      final file = File(path);
-      final length = await file.length();
-      if (length > 2 * 1024 * 1024) {
-        error = 'File is too large (over 2 MB)';
-      } else {
-        final bytes = await file.readAsBytes();
-        final head = bytes.length < 8000 ? bytes.length : 8000;
-        var binary = false;
-        for (var i = 0; i < head; i++) {
-          if (bytes[i] == 0) {
-            binary = true;
-            break;
-          }
-        }
-        if (binary) {
-          error = 'Binary files can\'t be shown';
-        } else {
-          content = utf8.decode(bytes, allowMalformed: true);
-        }
-      }
-    } on FileSystemException {
-      error = 'Couldn\'t read the file';
-    }
-    return (content, error);
-  }
+  Future<(String?, String?)> _readFile(String path) => readTextFile(path);
 
   String? relativePath(String path) {
     final root = _rootPath;
     if (root == null) return null;
     return p.relative(path, from: root);
   }
+}
+
+/// Reads a text file for display: (content, error message).
+Future<(String?, String?)> readTextFile(String path) async {
+  String? content;
+  String? error;
+  try {
+    final file = File(path);
+    final length = await file.length();
+    if (length > 2 * 1024 * 1024) {
+      error = 'File is too large (over 2 MB)';
+    } else {
+      final bytes = await file.readAsBytes();
+      final head = bytes.length < 8000 ? bytes.length : 8000;
+      var binary = false;
+      for (var i = 0; i < head; i++) {
+        if (bytes[i] == 0) {
+          binary = true;
+          break;
+        }
+      }
+      if (binary) {
+        error = 'Binary files can\'t be shown';
+      } else {
+        content = utf8.decode(bytes, allowMalformed: true);
+      }
+    }
+  } on FileSystemException {
+    error = 'Couldn\'t read the file';
+  }
+  return (content, error);
 }

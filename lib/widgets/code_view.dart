@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../highlight/code_highlighter.dart';
@@ -16,11 +17,16 @@ class CodeView extends StatefulWidget {
     required this.code,
     required this.path,
     this.find,
+    this.jumpToLine,
   });
 
   final String code;
   final String path;
   final FindController? find;
+
+  /// Set to a 1-based line number to scroll there (approximate for wrapped
+  /// lines).
+  final ValueListenable<int?>? jumpToLine;
 
   @override
   State<CodeView> createState() => _CodeViewState();
@@ -43,6 +49,7 @@ class _CodeViewState extends State<CodeView> {
     super.initState();
     _highlight();
     widget.find?.addListener(_onFind);
+    widget.jumpToLine?.addListener(_onJump);
     _lastQuery = widget.find?.query ?? '';
     _lastIndex = widget.find?.currentIndex ?? 0;
     _recompute();
@@ -59,9 +66,18 @@ class _CodeViewState extends State<CodeView> {
     }
   }
 
+  void _onJump() {
+    final line = widget.jumpToLine?.value;
+    if (line == null || !_scroll.hasClients) return;
+    final rowHeight = MediaQuery.textScalerOf(context).scale(kFindRowHeight);
+    final target = ((line - 1).clamp(0, _lines.length - 1)) * rowHeight;
+    _scroll.jumpTo(target.clamp(0.0, _scroll.position.maxScrollExtent));
+  }
+
   @override
   void dispose() {
     widget.find?.removeListener(_onFind);
+    widget.jumpToLine?.removeListener(_onJump);
     _scroll.dispose();
     super.dispose();
   }
@@ -127,10 +143,7 @@ class _CodeViewState extends State<CodeView> {
   void _highlight() {
     _lines = codeHighlighter.highlightLines(
       widget.code,
-      languageForFile(
-        widget.path,
-        firstLine: widget.code.split('\n').first,
-      ),
+      languageForFile(widget.path, firstLine: widget.code.split('\n').first),
       base: codeTextStyle(),
     );
   }
@@ -166,8 +179,7 @@ class _CodeViewState extends State<CodeView> {
                   child: Text(
                     '${i + 1}',
                     textAlign: TextAlign.right,
-                    style:
-                        codeTextStyle().copyWith(color: MaColors.lineNumber),
+                    style: codeTextStyle().copyWith(color: MaColors.lineNumber),
                   ),
                 ),
               ),

@@ -1,34 +1,77 @@
 import 'dart:io';
 
 import 'package:flutter/services.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:ma/app.dart';
 import 'package:ma/persistence/app_state_store.dart';
 import 'package:ma/platform/new_window.dart';
 import 'package:ma/theme/theme_controller.dart';
+import 'package:ma/widgets/changes_list_view.dart';
 import 'package:ma/widgets/command_palette.dart';
-import 'package:ma/widgets/tab_bar.dart';
+import 'package:ma/widgets/editor_tab_bar.dart';
+import 'package:ma/widgets/focus_status_bar.dart';
+import 'package:ma/widgets/file_tree_view.dart';
 import 'package:ma/workspace/commands.dart';
-import 'package:ma/workspace/workspace_pane.dart';
+import 'package:ma/workspace/editor_group_view.dart';
+import 'package:path/path.dart' as p;
+
+void git(Directory dir, List<String> args) {
+  final r = Process.runSync('git', [
+    '-c',
+    'user.email=t@example.com',
+    '-c',
+    'user.name=t',
+    ...args,
+  ], workingDirectory: dir.path);
+  if (r.exitCode != 0) throw StateError('git $args failed: ${r.stderr}');
+}
 
 void main() {
   late Directory tmp;
+  late Directory repo;
 
-  setUp(() => tmp = Directory.systemTemp.createTempSync('chanoma_shell'));
+  setUp(() {
+    tmp = Directory.systemTemp.createTempSync('chanoma_shell');
+    repo = Directory(p.join(tmp.path, 'repo'))..createSync();
+    git(repo, ['init', '-q']);
+    File(p.join(repo.path, 'a.txt')).writeAsStringSync('a1\n');
+    File(p.join(repo.path, 'b.txt')).writeAsStringSync('b1\n');
+    git(repo, ['add', '.']);
+    git(repo, ['commit', '-q', '-m', 'init']);
+    File(p.join(repo.path, 'a.txt')).writeAsStringSync('a1\na2\n');
+    File(p.join(repo.path, 'b.txt')).writeAsStringSync('b1\nb2\n');
+  });
   tearDown(() => tmp.deleteSync(recursive: true));
 
-  Future<void> pumpApp(WidgetTester tester) async {
-    await tester.pumpWidget(
-      MaApp(
-        themeController: ThemeController(
-          autoTick: false,
-          mode: MaThemeMode.day,
+  AppStateStore store() =>
+      AppStateStore(baseDir: Directory(p.join(tmp.path, 'state')));
+
+  Future<void> pumpApp(WidgetTester tester, {String? folder}) async {
+    // Real git / file IO must start in the real zone, not the fake one.
+    await tester.runAsync(() async {
+      await tester.pumpWidget(
+        MaApp(
+          themeController: ThemeController(
+            autoTick: false,
+            mode: MaThemeMode.day,
+          ),
+          initialFolder: folder,
+          stateStore: store(),
         ),
-        stateStore: AppStateStore(baseDir: tmp),
-      ),
-    );
+      );
+    });
     await tester.pump();
+  }
+
+  /// Lets real git / file IO finish.
+  Future<void> settle(WidgetTester tester, {int ms = 1200}) async {
+    for (var i = 0; i < ms ~/ 100; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+    }
   }
 
   Future<void> press(
@@ -51,98 +94,219 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets('starts with one pane and no tab bar', (tester) async {
-    await pumpApp(tester);
-    expect(find.byType(WorkspacePane), findsOneWidget);
-    expect(find.byType(MaTabBar), findsNothing);
+  Finder tabs() => find.byWidgetPredicate((w) {
+    final k = w.key;
+    return k is ValueKey<String> &&
+        k.value.startsWith('editor-tab-') &&
+        !k.value.startsWith('editor-tab-close-');
   });
 
-  testWidgets('Cmd+D splits, Cmd+W closes the pane again', (tester) async {
+  Finder sidebarRow(Type view, String name) => find.descendant(
+    of: find.byType(view),
+    matching: find.textContaining(name, findRichText: true),
+  );
+
+  testWidgets('starts empty: no tabs, one group', (tester) async {
     await pumpApp(tester);
-    await press(tester, LogicalKeyboardKey.keyD, meta: true);
-    expect(find.byType(WorkspacePane), findsNWidgets(2));
-    await press(tester, LogicalKeyboardKey.keyD, meta: true, shift: true);
-    expect(find.byType(WorkspacePane), findsNWidgets(3));
-    await press(tester, LogicalKeyboardKey.keyW, meta: true);
-    await press(tester, LogicalKeyboardKey.keyW, meta: true);
-    expect(find.byType(WorkspacePane), findsOneWidget);
+    expect(find.byType(EditorGroupView), findsOneWidget);
+    expect(find.byType(EditorTabBar), findsNothing);
+    expect(find.text('chanoma'), findsOneWidget);
+    expect(find.text('open a folder to begin'), findsOneWidget);
   });
 
-  testWidgets('Cmd+T adds a tab and shows the bar; closing returns', (
+  testWidgets('opening a folder shows the first change as a preview tab', (
     tester,
   ) async {
-    await pumpApp(tester);
-    await press(tester, LogicalKeyboardKey.keyT, meta: true);
-    expect(find.byType(MaTabBar), findsOneWidget);
-    expect(find.text('new tab'), findsNWidgets(2));
-    expect(find.byType(WorkspacePane), findsOneWidget); // only the active tab
-
-    await press(tester, LogicalKeyboardKey.digit1, meta: true);
-    await press(tester, LogicalKeyboardKey.digit2, ctrl: true);
-    await press(tester, LogicalKeyboardKey.keyW, meta: true); // last pane
-    expect(find.byType(MaTabBar), findsNothing);
-    expect(find.byType(WorkspacePane), findsOneWidget);
-
-    // Reopen the closed tab.
-    await press(tester, LogicalKeyboardKey.keyT, meta: true, shift: true);
-    expect(find.byType(MaTabBar), findsOneWidget);
+    await pumpApp(tester, folder: repo.path);
+    await settle(tester);
+    expect(tabs(), findsOneWidget);
+    expect(find.byType(EditorTabBar), findsOneWidget);
+    expect(find.text('±'), findsOneWidget);
   });
 
-  testWidgets('Cmd+Shift+R renames a tab', (tester) async {
-    await pumpApp(tester);
-    await press(tester, LogicalKeyboardKey.keyT, meta: true);
-    await press(tester, LogicalKeyboardKey.keyR, meta: true, shift: true);
-    expect(find.byKey(const Key('tab-rename-field')), findsOneWidget);
-    await tester.enterText(find.byKey(const Key('tab-rename-field')), 'review');
-    await tester.testTextInput.receiveAction(TextInputAction.done);
+  testWidgets('single click previews, double click pins, Cmd+W closes', (
+    tester,
+  ) async {
+    await pumpApp(tester, folder: repo.path);
+    await settle(tester);
+    await tester.tap(sidebarRow(ChangesListView, 'b.txt'));
     await tester.pump();
-    expect(find.text('review'), findsOneWidget);
+    expect(tabs(), findsOneWidget); // replaced the preview
+
+    await tester.tap(sidebarRow(ChangesListView, 'b.txt'));
+    await tester.pump(); // second click pins it
+    await tester.tap(sidebarRow(ChangesListView, 'a.txt'));
+    await tester.pump();
+    expect(tabs(), findsNWidgets(2));
+
+    await press(tester, LogicalKeyboardKey.keyW, meta: true);
+    expect(tabs(), findsOneWidget);
+  });
+
+  testWidgets('Cmd+\\ splits into two groups and Cmd+W closes the copy', (
+    tester,
+  ) async {
+    await pumpApp(tester, folder: repo.path);
+    await settle(tester);
+    await press(tester, LogicalKeyboardKey.backslash, meta: true);
+    expect(find.byType(EditorGroupView), findsNWidgets(2));
+    expect(tabs(), findsNWidgets(2));
+    await press(tester, LogicalKeyboardKey.keyW, meta: true);
+    expect(find.byType(EditorGroupView), findsOneWidget);
+    expect(tabs(), findsOneWidget);
+  });
+
+  testWidgets('Cmd+K W chord closes the editors of the group', (tester) async {
+    await pumpApp(tester, folder: repo.path);
+    await settle(tester);
+    await tester.tap(sidebarRow(ChangesListView, 'b.txt'));
+    await tester.tap(sidebarRow(ChangesListView, 'b.txt'));
+    await tester.pump();
+    await tester.tap(sidebarRow(ChangesListView, 'a.txt'));
+    await tester.pump();
+    expect(tabs(), findsNWidgets(2));
+
+    await press(tester, LogicalKeyboardKey.keyK, meta: true);
+    expect(find.byKey(const Key('chord-hint')), findsOneWidget);
+    await press(tester, LogicalKeyboardKey.keyW);
+    expect(find.byKey(const Key('chord-hint')), findsNothing);
+    expect(tabs(), findsNothing);
+
+    // Cmd+Shift+T brings one back.
+    await press(tester, LogicalKeyboardKey.keyT, meta: true, shift: true);
+    expect(tabs(), findsOneWidget);
+  });
+
+  testWidgets('a chord times out and clears its hint', (tester) async {
+    await pumpApp(tester);
+    await press(tester, LogicalKeyboardKey.keyK, meta: true);
+    expect(find.byKey(const Key('chord-hint')), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 1600));
+    expect(find.byKey(const Key('chord-hint')), findsNothing);
+  });
+
+  testWidgets('Cmd+Shift+E shows the files tree; clicking opens a file tab', (
+    tester,
+  ) async {
+    await pumpApp(tester, folder: repo.path);
+    await settle(tester);
+    await press(tester, LogicalKeyboardKey.keyE, meta: true, shift: true);
+    expect(find.byType(FileTreeView), findsOneWidget);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(FileTreeView),
+        matching: find.text('b.txt'),
+      ),
+    );
+    await tester.pump();
+    await settle(tester, ms: 300);
+    expect(tabs(), findsNWidgets(1)); // previews replace each other
+    expect(find.text('±'), findsNothing); // the open tab is a file editor
   });
 
   testWidgets('Cmd+Shift+P opens the palette and Enter runs a command', (
     tester,
   ) async {
-    await pumpApp(tester);
+    await pumpApp(tester, folder: repo.path);
+    await settle(tester);
     await press(tester, LogicalKeyboardKey.keyP, meta: true, shift: true);
     expect(find.byType(CommandPalette), findsOneWidget);
-    expect(find.text('split right'), findsOneWidget);
-    expect(find.text('⌘D'), findsOneWidget);
+    expect(find.text('split editor right'), findsOneWidget);
+    expect(find.text('⌘\\'), findsOneWidget);
 
-    await tester.enterText(find.byType(TextField), 'split right');
+    await tester.enterText(find.byType(TextField), 'split editor right');
     await tester.pump();
     await press(tester, LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
     expect(find.byType(CommandPalette), findsNothing);
-    expect(find.byType(WorkspacePane), findsNWidgets(2));
+    expect(find.byType(EditorGroupView), findsNWidgets(2));
   });
 
-  testWidgets('zoom hides the other pane', (tester) async {
+  testWidgets('Cmd+K Z enters zen mode, Esc Esc leaves it', (tester) async {
     await pumpApp(tester);
-    await press(tester, LogicalKeyboardKey.keyD, meta: true);
-    await press(tester, LogicalKeyboardKey.enter, meta: true, shift: true);
-    expect(find.byType(WorkspacePane), findsOneWidget);
-    await press(tester, LogicalKeyboardKey.enter, meta: true, shift: true);
-    expect(find.byType(WorkspacePane), findsNWidgets(2));
+    expect(find.byType(FocusStatusBar), findsOneWidget);
+    await press(tester, LogicalKeyboardKey.keyK, meta: true);
+    await press(tester, LogicalKeyboardKey.keyZ);
+    expect(find.byType(FocusStatusBar), findsNothing);
+    await press(tester, LogicalKeyboardKey.escape);
+    expect(find.byType(FocusStatusBar), findsNothing);
+    await press(tester, LogicalKeyboardKey.escape);
+    expect(find.byType(FocusStatusBar), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
+  });
+
+  testWidgets('the open editors come back when the folder is reopened', (
+    tester,
+  ) async {
+    await pumpApp(tester, folder: repo.path);
+    await settle(tester);
+    await tester.tap(sidebarRow(ChangesListView, 'b.txt'));
+    await tester.tap(sidebarRow(ChangesListView, 'b.txt'));
+    await tester.pump();
+    await press(tester, LogicalKeyboardKey.backslash, meta: true);
+    expect(find.byType(EditorGroupView), findsNWidgets(2));
+    await settle(tester, ms: 2000); // let the debounced save run
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+    await pumpApp(tester, folder: repo.path);
+    await settle(tester);
+    expect(find.byType(EditorGroupView), findsNWidgets(2));
+    expect(tabs(), findsNWidgets(2));
+  });
+
+  testWidgets('text size keys still work', (tester) async {
+    await pumpApp(tester);
+    expect(find.text('100%'), findsOneWidget);
+    await press(tester, LogicalKeyboardKey.equal, meta: true);
+    expect(find.text('110%'), findsOneWidget);
+    await press(tester, LogicalKeyboardKey.digit0, meta: true);
+    expect(find.text('100%'), findsOneWidget);
   });
 
   test('the command table has unique ids and labels', () {
     final commands = buildCommands();
     expect({for (final c in commands) c.id}.length, commands.length);
-    final listed = [for (final c in commands) if (c.palette) c.label];
+    final listed = [
+      for (final c in commands)
+        if (c.palette) c.label,
+    ];
     expect(listed.toSet().length, listed.length);
+  });
+
+  test('no two commands share a shortcut', () {
+    final seen = <String, String>{};
+    for (final c in buildCommands()) {
+      for (final a in c.activators) {
+        final key = 'k:${activatorLabel(a)}';
+        expect(seen[key] ?? c.id, c.id, reason: '$key is used twice');
+        seen[key] = c.id;
+      }
+      for (final a in c.chords) {
+        final key = 'c:${activatorLabel(a)}';
+        expect(seen[key] ?? c.id, c.id, reason: '$key is used twice');
+        seen[key] = c.id;
+      }
+    }
   });
 
   test('shortcut labels', () {
     final byId = {for (final c in buildCommands()) c.id: c};
-    expect(byId['pane.splitDown']!.shortcut, '⇧⌘D');
-    expect(byId['timer.toggle']!.shortcut, '⌃⌘T');
-    expect(byId['pane.focus.left']!.shortcut, '⌥⌘←');
+    expect(byId['editor.close']!.shortcut, '⌘W');
+    expect(byId['editor.closeGroup']!.shortcut, '⌘K W');
+    expect(byId['editor.closeAll']!.shortcut, '⌘K ⌘W');
+    expect(byId['editor.splitDown']!.shortcut, '⌘K ⌘\\');
+    expect(byId['editor.keep']!.shortcut, '⌘K ⏎');
+    expect(byId['timer.toggle']!.shortcut, '⌘T');
+    expect(byId['view.sideBySide']!.shortcut, '⇧⌘D');
+    expect(byId['view.changes']!.shortcut, '⌃⇧G');
     expect(byId['palette.open']!.shortcut, '⇧⌘P');
+    expect(byId['view.zen']!.shortcut, '⌘K Z');
   });
 
   test('filterCommands ranks by fuzzy match', () {
-    final r = filterCommands(buildCommands(), 'splt dwn');
-    expect(r.first.id, 'pane.splitDown');
+    final r = filterCommands(buildCommands(), 'splt edtr dwn');
+    expect(r.first.id, 'editor.splitDown');
     expect(filterCommands(buildCommands(), 'zzzzqq'), isEmpty);
   });
 

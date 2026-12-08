@@ -9,35 +9,107 @@ import 'package:path/path.dart' as p;
 /// them (first on top).
 enum SplitAxis { horizontal, vertical }
 
-enum PaneDirection { left, right, up, down }
+enum GroupDirection { left, right, up, down }
 
 const double kMinSplitRatio = 0.15;
 const double kMaxSplitRatio = 0.85;
-const double kResizeStep = 0.05;
 
 double clampRatio(double r) => r.clamp(kMinSplitRatio, kMaxSplitRatio);
 
-sealed class PaneNode {
-  const PaneNode();
+/// What an editor shows: the diff of a changed file (path relative to the
+/// repository) or a plain file (absolute path).
+enum EditorKind { diff, file }
 
-  Iterable<PaneLeaf> get leaves;
+/// One open editor (a tab of an editor group).
+class EditorTab {
+  EditorTab({
+    required this.id,
+    required this.kind,
+    required this.path,
+    this.pinned = false,
+  });
+
+  final String id;
+  final EditorKind kind;
+  final String path;
+
+  /// An unpinned tab is a preview: the next preview replaces it.
+  bool pinned;
+
+  bool get isPreview => !pinned;
+  String get basename => p.basename(path);
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'kind': kind.name,
+    'path': path,
+    'pinned': pinned,
+  };
+
+  static EditorTab? fromJson(Object? json) {
+    if (json is! Map) return null;
+    final id = json['id'];
+    final path = json['path'];
+    if (id is! String || path is! String || path.isEmpty) return null;
+    final kind = EditorKind.values
+        .where((k) => k.name == json['kind'])
+        .firstOrNull;
+    if (kind == null) return null;
+    return EditorTab(
+      id: id,
+      kind: kind,
+      path: path,
+      pinned: json['pinned'] == true,
+    );
+  }
+}
+
+/// A short directory hint for [tab] when another tab of [all] has the same
+/// file name but a different path, else null.
+String? editorHint(EditorTab tab, Iterable<EditorTab> all) {
+  final clash = all.any(
+    (o) => o.id != tab.id && o.basename == tab.basename && o.path != tab.path,
+  );
+  if (!clash) return null;
+  final parts = p.split(p.dirname(tab.path));
+  final tail = parts.where((s) => s != '.' && s != '/' && s.isNotEmpty);
+  final list = tail.toList();
+  if (list.isEmpty) return '.';
+  return list.sublist(list.length > 2 ? list.length - 2 : 0).join('/');
+}
+
+sealed class GroupNode {
+  const GroupNode();
+
+  Iterable<EditorGroup> get groups;
 
   Map<String, Object?> toJson();
 
-  static PaneNode? fromJson(Object? json) {
+  static GroupNode? fromJson(Object? json) {
     if (json is! Map) return null;
     switch (json['type']) {
-      case 'leaf':
+      case 'group':
         final id = json['id'];
         if (id is! String) return null;
-        final folder = json['folder'];
-        return PaneLeaf(id, folder is String ? folder : null);
+        final raw = json['editors'];
+        final editors = <EditorTab>[
+          if (raw is List)
+            for (final e in raw) ?EditorTab.fromJson(e),
+        ];
+        final active = json['active'];
+        return EditorGroup(
+          id,
+          editors: editors,
+          activeId: editors.any((e) => e.id == active)
+              ? active as String
+              : (editors.isEmpty ? null : editors.first.id),
+        );
       case 'split':
         final first = fromJson(json['first']);
         final second = fromJson(json['second']);
         if (first == null || second == null) return null;
         final ratio = json['ratio'];
-        return PaneSplit(
+        return GroupSplit(
           json['axis'] == 'v' ? SplitAxis.vertical : SplitAxis.horizontal,
           ratio is num ? clampRatio(ratio.toDouble()) : 0.5,
           first,
@@ -48,42 +120,64 @@ sealed class PaneNode {
   }
 }
 
-class PaneLeaf extends PaneNode {
-  const PaneLeaf(this.id, [this.folder]);
+/// An editor group: a tab bar's worth of editors, one of them active.
+class EditorGroup extends GroupNode {
+  EditorGroup(this.id, {List<EditorTab>? editors, this.activeId})
+    : editors = editors ?? [];
 
   final String id;
-
-  /// Folder shown in this pane, or null for an empty pane.
-  final String? folder;
+  final List<EditorTab> editors;
+  String? activeId;
 
   @override
-  Iterable<PaneLeaf> get leaves => [this];
+  Iterable<EditorGroup> get groups => [this];
 
-  PaneLeaf withFolder(String? folder) => PaneLeaf(id, folder);
+  EditorTab? get active {
+    for (final e in editors) {
+      if (e.id == activeId) return e;
+    }
+    return null;
+  }
+
+  int get activeIndex => editors.indexWhere((e) => e.id == activeId);
+
+  EditorTab? find(EditorKind kind, String path) {
+    for (final e in editors) {
+      if (e.kind == kind && e.path == path) return e;
+    }
+    return null;
+  }
+
+  EditorTab? get preview {
+    for (final e in editors) {
+      if (e.isPreview) return e;
+    }
+    return null;
+  }
 
   @override
   Map<String, Object?> toJson() => {
-    'type': 'leaf',
+    'type': 'group',
     'id': id,
-    if (folder != null) 'folder': folder,
+    if (activeId != null) 'active': activeId,
+    'editors': [for (final e in editors) e.toJson()],
   };
 }
 
-class PaneSplit extends PaneNode {
-  PaneSplit(this.axis, this.ratio, this.first, this.second);
+class GroupSplit extends GroupNode {
+  GroupSplit(this.axis, this.ratio, this.first, this.second);
 
   final SplitAxis axis;
 
-  /// Share of the space given to [first], within [kMinSplitRatio] and
-  /// [kMaxSplitRatio]. Mutable so dragging a divider is cheap.
+  /// Share of the space given to [first]. Mutable so dragging is cheap.
   double ratio;
-  final PaneNode first;
-  final PaneNode second;
+  final GroupNode first;
+  final GroupNode second;
 
   @override
-  Iterable<PaneLeaf> get leaves sync* {
-    yield* first.leaves;
-    yield* second.leaves;
+  Iterable<EditorGroup> get groups sync* {
+    yield* first.groups;
+    yield* second.groups;
   }
 
   @override
@@ -96,348 +190,63 @@ class PaneSplit extends PaneNode {
   };
 }
 
-/// What [TabModel.closeLeaf] removed, so it can be reopened.
-class ClosedPane {
-  const ClosedPane({
-    required this.tabId,
-    required this.folder,
-    required this.axis,
-    required this.anchorLeafId,
-    required this.wasFirst,
-    required this.ratio,
-  });
-
-  final String tabId;
-  final String? folder;
-  final SplitAxis axis;
-
-  /// A leaf of the sibling subtree the closed pane sat beside.
-  final String anchorLeafId;
-  final bool wasFirst;
-  final double ratio;
-}
-
-class ClosedTab {
-  const ClosedTab({
-    required this.tab,
+/// What was closed, so it can be reopened.
+class ClosedEditor {
+  const ClosedEditor({
+    required this.kind,
+    required this.path,
+    required this.pinned,
+    required this.groupId,
     required this.index,
-    this.leftEmptyTab = false,
   });
 
-  /// Closing it left a fresh empty tab in its place (it was the last one).
-  final bool leftEmptyTab;
-
-  final TabModel tab;
+  final EditorKind kind;
+  final String path;
+  final bool pinned;
+  final String groupId;
   final int index;
 }
 
-class TabModel {
-  TabModel({
-    required this.id,
-    required this.root,
-    required this.focusedLeafId,
-    this.zoomed = false,
-    this.customTitle,
-  });
+/// The editor area of a window: editor groups in a split tree.
+class EditorLayout extends ChangeNotifier {
+  EditorLayout({GroupNode? root, String? activeGroupId, int nextId = 1})
+    // ignore: prefer_initializing_formals
+    : _nextId = nextId {
+    final r = root ?? EditorGroup(_newId('g'));
+    _root = r;
+    for (final g in r.groups) {
+      _bumpPast(g.id);
+      for (final e in g.editors) {
+        _bumpPast(e.id);
+      }
+    }
+    _active = r.groups.any((g) => g.id == activeGroupId)
+        ? activeGroupId!
+        : r.groups.first.id;
+  }
 
-  final String id;
-  PaneNode root;
-  String focusedLeafId;
-  bool zoomed;
-  String? customTitle;
+  late GroupNode _root;
+  late String _active;
+  int _nextId;
+  final List<ClosedEditor> _closed = [];
 
-  List<PaneLeaf> get leaves => root.leaves.toList();
+  GroupNode get root => _root;
+  String get activeGroupId => _active;
+  List<EditorGroup> get groups => _root.groups.toList();
+  bool get hasClosed => _closed.isNotEmpty;
 
-  PaneLeaf? leafById(String id) {
-    for (final l in root.leaves) {
-      if (l.id == id) return l;
+  EditorGroup get activeGroup => groupById(_active) ?? groups.first;
+  EditorTab? get activeEditor => activeGroup.active;
+
+  /// Total number of open editors.
+  int get editorCount => groups.fold(0, (n, g) => n + g.editors.length);
+
+  EditorGroup? groupById(String id) {
+    for (final g in _root.groups) {
+      if (g.id == id) return g;
     }
     return null;
   }
-
-  PaneLeaf get focusedLeaf =>
-      leafById(focusedLeafId) ?? root.leaves.first;
-
-  /// The tab's label: its custom title, else the focused folder's name.
-  String get title {
-    final custom = customTitle;
-    if (custom != null && custom.isNotEmpty) return custom;
-    final folder = focusedLeaf.folder;
-    if (folder == null) return 'new tab';
-    final name = p.basename(folder);
-    return name.isEmpty ? folder : name;
-  }
-
-  /// Splits the focused leaf; the new leaf (given [newId]) gets the same
-  /// folder and focus. Returns it.
-  PaneLeaf splitFocused(SplitAxis axis, String newId) {
-    final target = focusedLeaf;
-    final created = PaneLeaf(newId, target.folder);
-    root = _replace(
-      root,
-      target.id,
-      (leaf) => PaneSplit(axis, 0.5, leaf, created),
-    );
-    focusedLeafId = created.id;
-    zoomed = false;
-    return created;
-  }
-
-  /// Inserts a new leaf beside [anchorId] (used when reopening a pane).
-  PaneLeaf insertBeside(
-    String anchorId,
-    SplitAxis axis,
-    String newId,
-    String? folder, {
-    bool before = false,
-    double ratio = 0.5,
-  }) {
-    final created = PaneLeaf(newId, folder);
-    root = _replace(
-      root,
-      anchorId,
-      (leaf) => before
-          ? PaneSplit(axis, clampRatio(ratio), created, leaf)
-          : PaneSplit(axis, clampRatio(1 - ratio), leaf, created),
-    );
-    focusedLeafId = created.id;
-    zoomed = false;
-    return created;
-  }
-
-  /// Removes a leaf; its sibling takes its place. Returns null when it is the
-  /// only leaf (the caller closes the tab instead).
-  ClosedPane? closeLeaf(String id) {
-    final node = root;
-    if (node is PaneLeaf) return null;
-    ClosedPane? closed;
-    String? nextFocus;
-    PaneNode remove(PaneNode n) {
-      if (n is PaneLeaf) return n;
-      final s = n as PaneSplit;
-      if (s.first is PaneLeaf && (s.first as PaneLeaf).id == id) {
-        final leaf = s.first as PaneLeaf;
-        closed = ClosedPane(
-          tabId: this.id,
-          folder: leaf.folder,
-          axis: s.axis,
-          anchorLeafId: s.second.leaves.first.id,
-          wasFirst: true,
-          ratio: s.ratio,
-        );
-        nextFocus = s.second.leaves.first.id;
-        return s.second;
-      }
-      if (s.second is PaneLeaf && (s.second as PaneLeaf).id == id) {
-        final leaf = s.second as PaneLeaf;
-        closed = ClosedPane(
-          tabId: this.id,
-          folder: leaf.folder,
-          axis: s.axis,
-          anchorLeafId: s.first.leaves.last.id,
-          wasFirst: false,
-          ratio: s.ratio,
-        );
-        nextFocus = s.first.leaves.last.id;
-        return s.first;
-      }
-      final first = remove(s.first);
-      final second = remove(s.second);
-      if (identical(first, s.first) && identical(second, s.second)) return s;
-      return PaneSplit(s.axis, s.ratio, first, second);
-    }
-
-    final next = remove(node);
-    if (closed == null) return null;
-    root = next;
-    zoomed = false;
-    if (focusedLeafId == id || leafById(focusedLeafId) == null) {
-      focusedLeafId = nextFocus!;
-    }
-    return closed;
-  }
-
-  void setFolder(String leafId, String? folder) {
-    root = _replace(root, leafId, (leaf) => leaf.withFolder(folder));
-  }
-
-  void focusNext() => _focusOffset(1);
-
-  void focusPrevious() => _focusOffset(-1);
-
-  void _focusOffset(int delta) {
-    final all = leaves;
-    if (all.length < 2) return;
-    final i = all.indexWhere((l) => l.id == focusedLeafId);
-    focusedLeafId = all[((i < 0 ? 0 : i) + delta) % all.length].id;
-  }
-
-  /// Moves focus to the nearest leaf lying in [dir] of the focused one,
-  /// judged by the measured [rects]. Returns whether focus moved.
-  bool focusDirection(PaneDirection dir, Map<String, Rect> rects) {
-    final from = rects[focusedLeafId];
-    if (from == null) return false;
-    String? best;
-    var bestScore = double.infinity;
-    for (final leaf in root.leaves) {
-      if (leaf.id == focusedLeafId) continue;
-      final r = rects[leaf.id];
-      if (r == null) continue;
-      final double gap;
-      final double overlap;
-      switch (dir) {
-        case PaneDirection.left:
-          gap = from.left - r.right;
-          overlap = _overlap(from.top, from.bottom, r.top, r.bottom);
-        case PaneDirection.right:
-          gap = r.left - from.right;
-          overlap = _overlap(from.top, from.bottom, r.top, r.bottom);
-        case PaneDirection.up:
-          gap = from.top - r.bottom;
-          overlap = _overlap(from.left, from.right, r.left, r.right);
-        case PaneDirection.down:
-          gap = r.top - from.bottom;
-          overlap = _overlap(from.left, from.right, r.left, r.right);
-      }
-      if (gap < -1 || overlap <= 0) continue;
-      // Nearest first; among equals, the one sharing the most edge.
-      final score = gap.clamp(0, double.infinity) * 10000 - overlap;
-      if (score < bestScore) {
-        bestScore = score;
-        best = leaf.id;
-      }
-    }
-    if (best == null) return false;
-    focusedLeafId = best;
-    return true;
-  }
-
-  static double _overlap(double a0, double a1, double b0, double b1) =>
-      (a1 < b1 ? a1 : b1) - (a0 > b0 ? a0 : b0);
-
-  /// Moves the divider of the nearest ancestor split on [dir]'s axis.
-  /// Right/down grow the first child, left/up shrink it.
-  bool resize(PaneDirection dir, {double step = kResizeStep}) {
-    final axis = switch (dir) {
-      PaneDirection.left || PaneDirection.right => SplitAxis.horizontal,
-      _ => SplitAxis.vertical,
-    };
-    final sign = (dir == PaneDirection.right || dir == PaneDirection.down)
-        ? 1
-        : -1;
-    PaneSplit? nearest;
-    bool visit(PaneNode n) {
-      if (n is PaneLeaf) return n.id == focusedLeafId;
-      final s = n as PaneSplit;
-      final inFirst = visit(s.first);
-      final inSecond = !inFirst && visit(s.second);
-      if ((inFirst || inSecond) && nearest == null && s.axis == axis) {
-        nearest = s;
-      }
-      return inFirst || inSecond;
-    }
-
-    visit(root);
-    final s = nearest;
-    if (s == null) return false;
-    s.ratio = clampRatio(s.ratio + sign * step);
-    return true;
-  }
-
-  void equalize() {
-    void visit(PaneNode n) {
-      if (n is PaneSplit) {
-        n.ratio = 0.5;
-        visit(n.first);
-        visit(n.second);
-      }
-    }
-
-    visit(root);
-  }
-
-  void toggleZoom() {
-    if (leaves.length < 2) {
-      zoomed = false;
-      return;
-    }
-    zoomed = !zoomed;
-  }
-
-  static PaneNode _replace(
-    PaneNode node,
-    String leafId,
-    PaneNode Function(PaneLeaf) fn,
-  ) {
-    if (node is PaneLeaf) return node.id == leafId ? fn(node) : node;
-    final s = node as PaneSplit;
-    final first = _replace(s.first, leafId, fn);
-    final second = _replace(s.second, leafId, fn);
-    if (identical(first, s.first) && identical(second, s.second)) return s;
-    return PaneSplit(s.axis, s.ratio, first, second);
-  }
-
-  Map<String, Object?> toJson() => {
-    'id': id,
-    if (customTitle != null) 'title': customTitle,
-    'focused': focusedLeafId,
-    'zoomed': zoomed,
-    'root': root.toJson(),
-  };
-
-  static TabModel? fromJson(Object? json) {
-    if (json is! Map) return null;
-    final id = json['id'];
-    final root = PaneNode.fromJson(json['root']);
-    if (id is! String || root == null) return null;
-    final focused = json['focused'];
-    final ids = root.leaves.map((l) => l.id).toSet();
-    final title = json['title'];
-    return TabModel(
-      id: id,
-      root: root,
-      focusedLeafId: focused is String && ids.contains(focused)
-          ? focused
-          : root.leaves.first.id,
-      zoomed: json['zoomed'] == true && ids.length > 1,
-      customTitle: title is String && title.isNotEmpty ? title : null,
-    );
-  }
-}
-
-/// All tabs of a window.
-class LayoutModel extends ChangeNotifier {
-  LayoutModel({List<TabModel>? tabs, int active = 0, int nextId = 1})
-    // ignore: prefer_initializing_formals
-    : _nextId = nextId {
-    _tabs = tabs == null || tabs.isEmpty ? [_makeTab(null)] : tabs;
-    _active = active.clamp(0, _tabs.length - 1);
-    // Never reuse an id that is already in the restored layout.
-    for (final t in _tabs) {
-      _bumpPast(t.id);
-      for (final l in t.root.leaves) {
-        _bumpPast(l.id);
-      }
-    }
-  }
-
-  factory LayoutModel.single({String? folder}) {
-    final model = LayoutModel();
-    final tab = model._tabs.first;
-    if (folder != null) tab.setFolder(tab.focusedLeafId, folder);
-    return model;
-  }
-
-  late List<TabModel> _tabs;
-  late int _active;
-  int _nextId;
-
-  List<TabModel> get tabs => List.unmodifiable(_tabs);
-  int get activeIndex => _active;
-  TabModel get activeTab => _tabs[_active];
-
-  /// Every leaf of every tab.
-  Iterable<PaneLeaf> get allLeaves => _tabs.expand((t) => t.root.leaves);
 
   void _bumpPast(String id) {
     final n = int.tryParse(id.replaceFirst(RegExp(r'^\D+'), ''));
@@ -446,177 +255,361 @@ class LayoutModel extends ChangeNotifier {
 
   String _newId(String prefix) => '$prefix${_nextId++}';
 
-  TabModel _makeTab(String? folder) {
-    final leaf = PaneLeaf(_newId('p'), folder);
-    return TabModel(id: _newId('t'), root: leaf, focusedLeafId: leaf.id);
-  }
-
-  /// Replaces everything (e.g. when a saved layout is restored).
-  void replaceWith(LayoutModel other) {
-    _tabs = other._tabs;
+  /// Replaces everything (a restored layout).
+  void replaceWith(EditorLayout other) {
+    _root = other._root;
     _active = other._active;
     _nextId = other._nextId;
+    _closed.clear();
     notifyListeners();
   }
 
-  TabModel addTab({String? folder, int? at}) {
-    final tab = _makeTab(folder);
-    final index = (at ?? _active + 1).clamp(0, _tabs.length);
-    _tabs.insert(index, tab);
-    _active = index;
+  /// One empty group, nothing remembered.
+  void reset() => replaceWith(EditorLayout());
+
+  // ---- Opening, activating, pinning ----
+
+  /// Opens [path] in [groupId] (default: the active group) and focuses the
+  /// group. A preview open replaces the group's preview tab; a normal open
+  /// pins. An existing tab for the same file is activated instead.
+  EditorTab open(
+    EditorKind kind,
+    String path, {
+    bool preview = false,
+    String? groupId,
+  }) {
+    final g = groupById(groupId ?? _active) ?? activeGroup;
+    _active = g.id;
+    var tab = g.find(kind, path);
+    if (tab != null) {
+      if (!preview) tab.pinned = true;
+    } else {
+      tab = EditorTab(
+        id: _newId('e'),
+        kind: kind,
+        path: path,
+        pinned: !preview,
+      );
+      final existing = preview ? g.preview : null;
+      if (existing != null) {
+        g.editors[g.editors.indexOf(existing)] = tab;
+      } else {
+        final at = g.activeIndex + 1;
+        g.editors.insert(at.clamp(0, g.editors.length), tab);
+      }
+    }
+    g.activeId = tab.id;
     notifyListeners();
     return tab;
   }
 
-  /// Closes a tab; closing the last one leaves a single empty tab.
-  ClosedTab closeTab(int index) {
-    final tab = _tabs.removeAt(index);
-    final leftEmpty = _tabs.isEmpty;
-    if (_tabs.isEmpty) {
-      _tabs.add(_makeTab(null));
-      _active = 0;
-    } else if (index < _active || _active >= _tabs.length) {
-      _active = (_active - 1).clamp(0, _tabs.length - 1);
-    }
-    notifyListeners();
-    return ClosedTab(tab: tab, index: index, leftEmptyTab: leftEmpty);
-  }
-
-  /// Closes the focused pane of the active tab (or the tab, if it was the
-  /// last pane). Returns what to reopen later.
-  Object closeFocusedPane() {
-    final tab = activeTab;
-    final closed = tab.closeLeaf(tab.focusedLeafId);
-    if (closed != null) {
-      notifyListeners();
-      return closed;
-    }
-    return closeTab(_active);
-  }
-
-  void selectTab(int index) {
-    if (index < 0 || index >= _tabs.length || index == _active) return;
-    _active = index;
+  void activate(String groupId, String editorId) {
+    final g = groupById(groupId);
+    if (g == null || !g.editors.any((e) => e.id == editorId)) return;
+    if (g.activeId == editorId && _active == groupId) return;
+    g.activeId = editorId;
+    _active = groupId;
     notifyListeners();
   }
 
-  void selectLastTab() => selectTab(_tabs.length - 1);
-
-  void nextTab() {
-    if (_tabs.length < 2) return;
-    selectTab((_active + 1) % _tabs.length);
-  }
-
-  void previousTab() {
-    if (_tabs.length < 2) return;
-    selectTab((_active - 1 + _tabs.length) % _tabs.length);
-  }
-
-  void renameTab(String tabId, String? title) {
-    final tab = _tabs.where((t) => t.id == tabId).firstOrNull;
-    if (tab == null) return;
-    final t = title?.trim();
-    tab.customTitle = t == null || t.isEmpty ? null : t;
+  void pin(String groupId, String editorId) {
+    final tab = groupById(groupId)?.editors
+        .where((e) => e.id == editorId)
+        .firstOrNull;
+    if (tab == null || tab.pinned) return;
+    tab.pinned = true;
     notifyListeners();
   }
 
-  PaneLeaf splitFocused(SplitAxis axis) {
-    final leaf = activeTab.splitFocused(axis, _newId('p'));
-    notifyListeners();
-    return leaf;
+  /// Keeps (pins) the active editor of the active group.
+  bool keepActive() {
+    final tab = activeEditor;
+    if (tab == null) return false;
+    pin(_active, tab.id);
+    return true;
   }
 
-  void focusLeaf(String leafId) {
-    final tab = activeTab;
-    if (tab.focusedLeafId == leafId || tab.leafById(leafId) == null) return;
-    tab.focusedLeafId = leafId;
+  void focusGroup(String groupId) {
+    if (_active == groupId || groupById(groupId) == null) return;
+    _active = groupId;
     notifyListeners();
   }
 
-  void setLeafFolder(String leafId, String? folder) {
-    for (final t in _tabs) {
-      final leaf = t.leafById(leafId);
-      if (leaf != null) {
-        if (leaf.folder == folder) return;
-        t.setFolder(leafId, folder);
-        notifyListeners();
-        return;
+  /// Focuses the [index]th group (0-based, in layout order).
+  bool focusGroupAt(int index) {
+    final all = groups;
+    if (index < 0 || index >= all.length) return false;
+    focusGroup(all[index].id);
+    return true;
+  }
+
+  /// Moves focus to the nearest group lying in [dir] of the active one,
+  /// judged by the measured [rects]. Returns whether focus moved.
+  bool focusDirection(GroupDirection dir, Map<String, Rect> rects) {
+    final from = rects[_active];
+    if (from == null) return false;
+    String? best;
+    var bestScore = double.infinity;
+    for (final g in _root.groups) {
+      if (g.id == _active) continue;
+      final r = rects[g.id];
+      if (r == null) continue;
+      final double gap;
+      final double overlap;
+      switch (dir) {
+        case GroupDirection.left:
+          gap = from.left - r.right;
+          overlap = _overlap(from.top, from.bottom, r.top, r.bottom);
+        case GroupDirection.right:
+          gap = r.left - from.right;
+          overlap = _overlap(from.top, from.bottom, r.top, r.bottom);
+        case GroupDirection.up:
+          gap = from.top - r.bottom;
+          overlap = _overlap(from.left, from.right, r.left, r.right);
+        case GroupDirection.down:
+          gap = r.top - from.bottom;
+          overlap = _overlap(from.left, from.right, r.left, r.right);
+      }
+      if (gap < -1 || overlap <= 0) continue;
+      final score = gap.clamp(0, double.infinity) * 10000 - overlap;
+      if (score < bestScore) {
+        bestScore = score;
+        best = g.id;
       }
     }
+    if (best == null) return false;
+    _active = best;
+    notifyListeners();
+    return true;
   }
 
-  void setRatio(PaneSplit split, double ratio) {
+  static double _overlap(double a0, double a1, double b0, double b1) =>
+      (a1 < b1 ? a1 : b1) - (a0 > b0 ? a0 : b0);
+
+  /// Activates the next/previous editor of the active group (wrapping).
+  bool stepEditor(int delta) {
+    final g = activeGroup;
+    if (g.editors.length < 2) return false;
+    final i = g.activeIndex < 0 ? 0 : g.activeIndex;
+    final n = g.editors.length;
+    g.activeId = g.editors[(i + delta + n) % n].id;
+    notifyListeners();
+    return true;
+  }
+
+  /// Activates the [index]th editor (0-based) of the active group.
+  bool activateAt(int index) {
+    final g = activeGroup;
+    if (index < 0 || index >= g.editors.length) return false;
+    g.activeId = g.editors[index].id;
+    notifyListeners();
+    return true;
+  }
+
+  // ---- Closing ----
+
+  void _remember(EditorGroup g, EditorTab t, int index) {
+    _closed.add(
+      ClosedEditor(
+        kind: t.kind,
+        path: t.path,
+        pinned: t.pinned,
+        groupId: g.id,
+        index: index,
+      ),
+    );
+    if (_closed.length > 30) _closed.removeAt(0);
+  }
+
+  /// Closes an editor; its right neighbour (else left) becomes active. An
+  /// emptied group closes too, unless it is the only one.
+  bool close(String groupId, String editorId) {
+    final g = groupById(groupId);
+    if (g == null) return false;
+    final i = g.editors.indexWhere((e) => e.id == editorId);
+    if (i < 0) return false;
+    final tab = g.editors.removeAt(i);
+    _remember(g, tab, i);
+    if (g.activeId == tab.id) {
+      g.activeId = g.editors.isEmpty
+          ? null
+          : g.editors[i < g.editors.length ? i : g.editors.length - 1].id;
+    }
+    if (g.editors.isEmpty) _dropGroup(g.id);
+    notifyListeners();
+    return true;
+  }
+
+  bool closeActive() {
+    final tab = activeEditor;
+    return tab != null && close(_active, tab.id);
+  }
+
+  /// Closes every editor of a group (and the group, unless it is the last).
+  bool closeGroupEditors(String groupId) {
+    final g = groupById(groupId);
+    if (g == null || g.editors.isEmpty) return false;
+    for (var i = 0; i < g.editors.length; i++) {
+      _remember(g, g.editors[i], i);
+    }
+    g.editors.clear();
+    g.activeId = null;
+    _dropGroup(g.id);
+    notifyListeners();
+    return true;
+  }
+
+  /// Closes every editor in every group, leaving one empty group.
+  bool closeAll() {
+    if (editorCount == 0 && groups.length == 1) return false;
+    for (final g in groups) {
+      for (var i = 0; i < g.editors.length; i++) {
+        _remember(g, g.editors[i], i);
+      }
+    }
+    _root = EditorGroup(_newId('g'));
+    _active = (_root as EditorGroup).id;
+    notifyListeners();
+    return true;
+  }
+
+  /// Reopens the most recently closed editor. Returns false when none.
+  bool reopenClosed() {
+    if (_closed.isEmpty) return false;
+    final c = _closed.removeLast();
+    final g = groupById(c.groupId) ?? activeGroup;
+    _active = g.id;
+    final existing = g.find(c.kind, c.path);
+    if (existing != null) {
+      g.activeId = existing.id;
+    } else {
+      final tab = EditorTab(
+        id: _newId('e'),
+        kind: c.kind,
+        path: c.path,
+        pinned: c.pinned,
+      );
+      g.editors.insert(c.index.clamp(0, g.editors.length), tab);
+      g.activeId = tab.id;
+    }
+    notifyListeners();
+    return true;
+  }
+
+  /// Removes editors for which [keep] is false (no undo), and groups that
+  /// end up empty while others remain.
+  void prune(bool Function(EditorTab) keep) {
+    var changed = false;
+    for (final g in groups) {
+      final before = g.editors.length;
+      g.editors.removeWhere((e) => !keep(e));
+      if (g.editors.length != before) {
+        changed = true;
+        if (g.active == null) {
+          g.activeId = g.editors.isEmpty ? null : g.editors.first.id;
+        }
+      }
+    }
+    for (final g in groups) {
+      if (g.editors.isEmpty) _dropGroup(g.id);
+    }
+    if (changed) notifyListeners();
+  }
+
+  /// Removes group [id] from the tree (its sibling takes its place) unless it
+  /// is the only group.
+  void _dropGroup(String id) {
+    if (_root is EditorGroup) return;
+    String? next;
+    GroupNode remove(GroupNode n) {
+      if (n is EditorGroup) return n;
+      final s = n as GroupSplit;
+      if (s.first is EditorGroup && (s.first as EditorGroup).id == id) {
+        next = s.second.groups.first.id;
+        return s.second;
+      }
+      if (s.second is EditorGroup && (s.second as EditorGroup).id == id) {
+        next = s.first.groups.last.id;
+        return s.first;
+      }
+      final first = remove(s.first);
+      final second = remove(s.second);
+      if (identical(first, s.first) && identical(second, s.second)) return s;
+      return GroupSplit(s.axis, s.ratio, first, second);
+    }
+
+    _root = remove(_root);
+    if (_active == id || groupById(_active) == null) {
+      _active = next ?? _root.groups.first.id;
+    }
+  }
+
+  // ---- Splitting ----
+
+  /// Duplicates the active editor into a new group beside (right: [axis]
+  /// horizontal) or below (vertical) the active group, and focuses it.
+  EditorGroup split(SplitAxis axis) {
+    final g = activeGroup;
+    final created = EditorGroup(_newId('g'));
+    final a = g.active;
+    if (a != null) {
+      final copy = EditorTab(
+        id: _newId('e'),
+        kind: a.kind,
+        path: a.path,
+        pinned: true,
+      );
+      created.editors.add(copy);
+      created.activeId = copy.id;
+    }
+    _root = _replaceGroup(
+      _root,
+      g.id,
+      (leaf) => GroupSplit(axis, 0.5, leaf, created),
+    );
+    _active = created.id;
+    notifyListeners();
+    return created;
+  }
+
+  void setRatio(GroupSplit split, double ratio) {
     final next = clampRatio(ratio);
     if (next == split.ratio) return;
     split.ratio = next;
     notifyListeners();
   }
 
-  /// Applies a mutation of the active tab and notifies.
-  void mutateActive(void Function(TabModel tab) fn) {
-    fn(activeTab);
-    notifyListeners();
+  static GroupNode _replaceGroup(
+    GroupNode node,
+    String id,
+    GroupNode Function(EditorGroup) fn,
+  ) {
+    if (node is EditorGroup) return node.id == id ? fn(node) : node;
+    final s = node as GroupSplit;
+    final first = _replaceGroup(s.first, id, fn);
+    final second = _replaceGroup(s.second, id, fn);
+    if (identical(first, s.first) && identical(second, s.second)) return s;
+    return GroupSplit(s.axis, s.ratio, first, second);
   }
 
-  /// Brings back a closed pane or tab (as returned by [closeTab] or
-  /// [closeFocusedPane]).
-  void reopen(Object closed) {
-    if (closed is ClosedTab) {
-      final index = closed.index.clamp(0, _tabs.length);
-      final onlyEmpty =
-          closed.leftEmptyTab &&
-          _tabs.length == 1 &&
-          _tabs.first.root is PaneLeaf &&
-          (_tabs.first.root as PaneLeaf).folder == null;
-      if (onlyEmpty) _tabs.clear();
-      _tabs.insert(onlyEmpty ? 0 : index, closed.tab);
-      _active = onlyEmpty ? 0 : index;
-      notifyListeners();
-    } else if (closed is ClosedPane) {
-      final tab = _tabs.where((t) => t.id == closed.tabId).firstOrNull;
-      if (tab != null && tab.leafById(closed.anchorLeafId) != null) {
-        tab.insertBeside(
-          closed.anchorLeafId,
-          closed.axis,
-          _newId('p'),
-          closed.folder,
-          before: closed.wasFirst,
-          ratio: closed.ratio,
-        );
-        _active = _tabs.indexOf(tab);
-        notifyListeners();
-      } else if (tab != null) {
-        tab.splitFocused(closed.axis, _newId('p'));
-        tab.setFolder(tab.focusedLeafId, closed.folder);
-        _active = _tabs.indexOf(tab);
-        notifyListeners();
-      } else {
-        addTab(folder: closed.folder);
-      }
-    }
-  }
+  // ---- Persistence ----
 
   Map<String, Object?> toJson() => {
-    'version': 1,
+    'version': 2,
     'active': _active,
     'nextId': _nextId,
-    'tabs': [for (final t in _tabs) t.toJson()],
+    'root': _root.toJson(),
   };
 
-  static LayoutModel? fromJson(Object? json) {
+  static EditorLayout? fromJson(Object? json) {
     if (json is! Map) return null;
-    final rawTabs = json['tabs'];
-    if (rawTabs is! List) return null;
-    final tabs = <TabModel>[
-      for (final t in rawTabs)
-        ?TabModel.fromJson(t),
-    ];
-    if (tabs.isEmpty) return null;
+    final root = GroupNode.fromJson(json['root']);
+    if (root == null) return null;
     final active = json['active'];
     final nextId = json['nextId'];
-    return LayoutModel(
-      tabs: tabs,
-      active: active is int ? active : 0,
+    return EditorLayout(
+      root: root,
+      activeGroupId: active is String ? active : null,
       nextId: nextId is int ? nextId : 1,
     );
   }

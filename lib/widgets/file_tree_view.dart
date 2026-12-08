@@ -2,11 +2,31 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/ma_colors.dart';
 import '../workspace/workspace_controller.dart';
+import 'double_tap.dart';
 
-class FileTreeView extends StatelessWidget {
-  const FileTreeView(this.controller, {super.key});
+class FileTreeView extends StatefulWidget {
+  const FileTreeView(
+    this.controller, {
+    super.key,
+    this.activePath,
+    this.onOpen,
+  });
 
   final WorkspaceController controller;
+
+  /// Absolute path of the active editor's file (highlighted).
+  final String? activePath;
+
+  /// A file was clicked; [pin] is true on a double click.
+  final void Function(String path, {bool pin})? onOpen;
+
+  @override
+  State<FileTreeView> createState() => _FileTreeViewState();
+}
+
+class _FileTreeViewState extends State<FileTreeView> {
+  final DoubleTapTracker _taps = DoubleTapTracker();
+  WorkspaceController get controller => widget.controller;
 
   @override
   Widget build(BuildContext context) {
@@ -22,7 +42,7 @@ class FileTreeView extends StatelessWidget {
             final row = rows[i];
             final node = row.node;
             final selected =
-                !node.isDirectory && node.path == controller.selectedPath;
+                !node.isDirectory && node.path == widget.activePath;
             final radius = BorderRadius.circular(14);
             return SizedBox(
               height: 28,
@@ -35,7 +55,7 @@ class FileTreeView extends StatelessWidget {
                     if (node.isDirectory) {
                       controller.toggleDirectory(node.path);
                     } else {
-                      controller.selectFile(node.path);
+                      widget.onOpen?.call(node.path, pin: _taps.tap(node.path));
                     }
                   },
                   child: Ink(

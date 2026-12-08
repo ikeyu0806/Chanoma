@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../focus/focus_timer.dart';
@@ -14,11 +15,15 @@ class FocusStatusBar extends StatelessWidget {
     required this.timer,
     required this.stats,
     required this.textScale,
+    this.hint,
   });
 
   final FocusTimer timer;
   final StatsController stats;
   final TextScaleController textScale;
+
+  /// Transient text such as the pending key chord ("⌘K …").
+  final ValueListenable<String?>? hint;
 
   double _remainingFraction() {
     final total = timer.currentPhaseDuration.inMilliseconds;
@@ -56,7 +61,7 @@ class FocusStatusBar extends StatelessWidget {
           child: Row(
             children: [
               Tooltip(
-                message: '⌘⌃T start / pause',
+                message: '⌘T start / pause',
                 child: Material(
                   color: bg,
                   shape: RoundedRectangleBorder(
@@ -202,6 +207,23 @@ class FocusStatusBar extends StatelessWidget {
                 onPressed: textScale.canIncrease ? textScale.increase : null,
               ),
               const SizedBox(width: 10),
+              if (hint != null)
+                ValueListenableBuilder<String?>(
+                  valueListenable: hint!,
+                  builder: (context, text, _) => text == null
+                      ? const SizedBox.shrink()
+                      : Padding(
+                          padding: const EdgeInsets.only(right: 10),
+                          child: Text(
+                            text,
+                            key: const Key('chord-hint'),
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: MaColors.accentText,
+                            ),
+                          ),
+                        ),
+                ),
               Flexible(
                 child: Text(
                   'read → note → settle',

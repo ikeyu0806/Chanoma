@@ -105,6 +105,9 @@ class ReviewController extends ChangeNotifier {
   List<String> get branchCandidates => _branchCandidates;
   String? get rangeError => _rangeError;
 
+  /// The parsed diff of a changed file, or null when it is not changed.
+  ParsedDiff? diffOf(String path) => _parsed[path];
+
   int additionsOf(String path) => _parsed[path]?.additions ?? 0;
   int deletionsOf(String path) => _parsed[path]?.deletions ?? 0;
 
@@ -121,9 +124,9 @@ class ReviewController extends ChangeNotifier {
 
   /// Number of files with any medium or high risk flag.
   int get riskFileCount => _changes.where((c) {
-        final s = maxSeverity(risksOf(c.path));
-        return s != null && s != RiskSeverity.low;
-      }).length;
+    final s = maxSeverity(risksOf(c.path));
+    return s != null && s != RiskSeverity.low;
+  }).length;
 
   bool isReviewed(String path) {
     final h = _reviewedHash[path];
@@ -223,7 +226,8 @@ class ReviewController extends ChangeNotifier {
     var changes = base == null
         ? const <ChangedFile>[]
         : await _git.changedFilesSince(root, base);
-    changes = [...changes]..sort((a, b) {
+    changes = [...changes]
+      ..sort((a, b) {
         final ga = isGeneratedPath(a.path);
         final gb = isGeneratedPath(b.path);
         if (ga != gb) return ga ? 1 : -1;
@@ -263,7 +267,8 @@ class ReviewController extends ChangeNotifier {
       }
     }
 
-    changes = [...changes]..sort((a, b) {
+    changes = [...changes]
+      ..sort((a, b) {
         final ra = rank(a);
         final rb = rank(b);
         if (ra != rb) return ra.compareTo(rb);
@@ -394,8 +399,9 @@ class ReviewController extends ChangeNotifier {
         (file.kind == ChangeKind.added || file.kind == ChangeKind.untracked)) {
       return '';
     }
-    final oldPath =
-        file?.kind == ChangeKind.renamed ? (file!.oldPath ?? path) : path;
+    final oldPath = file?.kind == ChangeKind.renamed
+        ? (file!.oldPath ?? path)
+        : path;
     return await _git.showFile(root, base, oldPath) ?? '';
   }
 

@@ -9,16 +9,38 @@ import '../review/generated_files.dart';
 import '../review/review_controller.dart';
 import '../review/risk_detector.dart';
 import '../theme/ma_colors.dart';
+import 'double_tap.dart';
 import 'empty_state.dart';
 import 'range_selector.dart';
 import 'zen/brush_marks.dart';
 import 'zen/enso.dart';
 
-class ChangesListView extends StatelessWidget {
-  const ChangesListView(this.controller, this.comments, {super.key});
+class ChangesListView extends StatefulWidget {
+  const ChangesListView(
+    this.controller,
+    this.comments, {
+    super.key,
+    this.activePath,
+    this.onOpen,
+  });
 
   final ReviewController controller;
   final CommentStore comments;
+
+  /// Repo-relative path of the active diff editor (highlighted).
+  final String? activePath;
+
+  /// A file was clicked; [pin] is true on a double click.
+  final void Function(String path, {bool pin})? onOpen;
+
+  @override
+  State<ChangesListView> createState() => _ChangesListViewState();
+}
+
+class _ChangesListViewState extends State<ChangesListView> {
+  final DoubleTapTracker _taps = DoubleTapTracker();
+  ReviewController get controller => widget.controller;
+  CommentStore get comments => widget.comments;
 
   @override
   Widget build(BuildContext context) {
@@ -173,7 +195,7 @@ class ChangesListView extends StatelessWidget {
   }
 
   Widget _row(ChangedFile file, {bool muted = false}) {
-    final selected = file.path == controller.selectedPath;
+    final selected = file.path == widget.activePath;
     final reviewed = controller.isReviewed(file.path);
     final radius = BorderRadius.circular(14);
     final dir = p.posix.dirname(file.path);
@@ -181,9 +203,7 @@ class ChangesListView extends StatelessWidget {
     final dels = controller.deletionsOf(file.path);
     final risks = controller.risksOf(file.path);
     final severity = maxSeverity(risks);
-    final riskLabels = {
-      for (final f in risks) riskLabel(f.kind),
-    }.join(' · ');
+    final riskLabels = {for (final f in risks) riskLabel(f.kind)}.join(' · ');
     final fileComments = [
       for (final c in comments.forPath(file.path))
         if (_stateOf(c) != CommentState.resolved) c,
@@ -191,8 +211,9 @@ class ChangesListView extends StatelessWidget {
     final hasAddressed = fileComments.any(
       (c) => _stateOf(c) == CommentState.addressed,
     );
-    final commentColor =
-        hasAddressed ? MaColors.accentText : MaColors.selectionText;
+    final commentColor = hasAddressed
+        ? MaColors.accentText
+        : MaColors.selectionText;
     final nameColor = reviewed || muted
         ? MaColors.textMuted
         : (selected ? MaColors.selectionText : MaColors.text);
@@ -203,7 +224,8 @@ class ChangesListView extends StatelessWidget {
         child: InkWell(
           borderRadius: radius,
           hoverColor: MaColors.selection.withValues(alpha: 0.6),
-          onTap: () => controller.select(file.path),
+          onTap: () =>
+              widget.onOpen?.call(file.path, pin: _taps.tap(file.path)),
           child: Ink(
             decoration: BoxDecoration(
               color: selected ? MaColors.selection : null,
@@ -218,10 +240,7 @@ class ChangesListView extends StatelessWidget {
                   child: SizedBox(
                     width: 22,
                     child: Center(
-                      child: ReviewMark(
-                        reviewed: reviewed,
-                        selected: selected,
-                      ),
+                      child: ReviewMark(reviewed: reviewed, selected: selected),
                     ),
                   ),
                 ),
@@ -282,10 +301,7 @@ class ChangesListView extends StatelessWidget {
                   const SizedBox(width: 4),
                   Text(
                     changeKindLabel(file.kind),
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: MaColors.textMuted,
-                    ),
+                    style: TextStyle(fontSize: 11, color: MaColors.textMuted),
                   ),
                 ],
                 if (adds > 0) ...[
@@ -299,10 +315,7 @@ class ChangesListView extends StatelessWidget {
                   const SizedBox(width: 4),
                   Text(
                     '−$dels',
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: MaColors.removed,
-                    ),
+                    style: TextStyle(fontSize: 11, color: MaColors.removed),
                   ),
                 ],
               ],

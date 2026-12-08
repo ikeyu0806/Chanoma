@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ma/workspace/layout.dart';
 import 'package:ma/git/review_range.dart';
 import 'package:ma/persistence/app_state_store.dart';
 import 'package:ma/review/review_comment.dart';
@@ -105,8 +106,10 @@ void main() {
         range: ReviewRange.sinceBranch('main'),
       ),
     );
-    expect((await store.loadRepoState('/r')).range,
-        const ReviewRange.sinceBranch('main'));
+    expect(
+      (await store.loadRepoState('/r')).range,
+      const ReviewRange.sinceBranch('main'),
+    );
     File('${dir.path}/repos/${stableHash('/old')}.json')
       ..createSync(recursive: true)
       ..writeAsStringSync('{"reviewed":{"a":"b"},"comments":[]}');
@@ -126,8 +129,10 @@ void main() {
   });
 
   test('comment templates default and round-trip', () async {
-    expect(await store.loadCommentTemplates(),
-        AppStateStore.defaultCommentTemplates);
+    expect(
+      await store.loadCommentTemplates(),
+      AppStateStore.defaultCommentTemplates,
+    );
     await store.saveLastFolder('/x');
     await store.saveCommentTemplates(['a', 'b']);
     expect(await store.loadCommentTemplates(), ['a', 'b']);
@@ -148,4 +153,26 @@ void main() {
     );
     expect((await store.loadRepoState('/repo')).testCommand, isNull);
   });
+
+  test(
+    'editors are saved per folder and the old layout key is ignored',
+    () async {
+      final a = EditorLayout();
+      a.open(EditorKind.file, '/r1/a.dart');
+      a.split(SplitAxis.horizontal);
+      final b = EditorLayout();
+      b.open(EditorKind.diff, 'lib/x.dart', preview: true);
+
+      await store.saveEditors('/r1', a.toJson());
+      await store.saveEditors('/r2', b.toJson());
+      expect(await store.loadEditors('/r3'), isNull);
+
+      final ra = EditorLayout.fromJson(await store.loadEditors('/r1'))!;
+      expect(ra.groups.length, 2);
+      expect(ra.groups.first.editors.single.path, '/r1/a.dart');
+      final rb = EditorLayout.fromJson(await store.loadEditors('/r2'))!;
+      expect(rb.groups.single.editors.single.pinned, isFalse);
+      expect(rb.groups.single.editors.single.kind, EditorKind.diff);
+    },
+  );
 }

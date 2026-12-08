@@ -65,15 +65,15 @@ class AppStateStore {
   Future<void> saveLastFolder(String path) =>
       _updateSettings('lastFolder', path);
 
-  /// The saved window layout (tabs and panes) as JSON, or null.
-  Future<Map<String, dynamic>?> loadLayout() async {
+  /// The open editors and groups saved for [folder], or null.
+  Future<Map<String, dynamic>?> loadEditors(String folder) async {
     final json = await _readSettings();
-    final v = json['layout'];
+    final v = json['editors:${stableHash(folder)}'];
     return v is Map<String, dynamic> ? v : null;
   }
 
-  Future<void> saveLayout(Map<String, Object?> layout) =>
-      _updateSettings('layout', layout);
+  Future<void> saveEditors(String folder, Map<String, Object?> editors) =>
+      _updateSettings('editors:${stableHash(folder)}', editors);
 
   Future<bool> loadSideBySide() async {
     final json = await _readSettings();
@@ -125,7 +125,12 @@ class AppStateStore {
   Future<List<String>> loadCommentTemplates() async {
     final json = await _readSettings();
     final v = json['commentTemplates'];
-    if (v is List) return [for (final e in v) if (e is String) e];
+    if (v is List) {
+      return [
+        for (final e in v)
+          if (e is String) e,
+      ];
+    }
     return defaultCommentTemplates;
   }
 
