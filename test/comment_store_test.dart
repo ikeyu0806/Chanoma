@@ -1,0 +1,31 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:ma/review/comment_store.dart';
+import 'package:ma/review/review_comment.dart';
+
+void main() {
+  test('ordering, counts and mutations', () {
+    final s = CommentStore();
+    var notified = 0;
+    s.addListener(() => notified++);
+    s.add(path: 'b.dart', side: CommentSide.newSide, line: 1, body: ' b1 ');
+    s.add(path: 'a.dart', side: CommentSide.newSide, line: 5, body: 'a5n');
+    s.add(path: 'a.dart', side: CommentSide.oldSide, line: 5, body: 'a5o');
+    s.add(path: 'a.dart', side: CommentSide.newSide, line: 2, body: 'a2');
+    final file = s.add(path: 'a.dart', body: 'file');
+    expect(notified, 5);
+    expect(s.all.map((c) => c.body),
+        ['file', 'a2', 'a5o', 'a5n', 'b1']);
+    expect(file.id, 'c5');
+    expect(s.forPath('a.dart').length, 4);
+    expect(s.countFor('b.dart'), 1);
+    expect(s.count, 5);
+
+    s.update('c1', 'new');
+    expect(s.forPath('b.dart').single.body, 'new');
+    s.remove('c1');
+    expect(s.count, 4);
+    s.clear();
+    expect(s.count, 0);
+    expect(notified, 8);
+  });
+}
