@@ -1,0 +1,151 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
+
+import '../git/changed_file.dart';
+import '../review/review_controller.dart';
+import '../theme/ma_colors.dart';
+import 'empty_state.dart';
+
+class ChangesListView extends StatelessWidget {
+  const ChangesListView(this.controller, {super.key});
+
+  final ReviewController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) {
+        if (!controller.isRepo) {
+          return const EmptyState(
+            title: 'Gitリポジトリではありません',
+            message: '変更モードはGitで管理されたフォルダで使えます',
+          );
+        }
+        if (controller.changes.isEmpty && !controller.isRefreshing) {
+          return const EmptyState(
+            title: '変更はありません',
+            message: 'AIが変更を加えると、ここに表示されます',
+          );
+        }
+        final changes = controller.changes;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 4, 10, 8),
+              child: Text(
+                '${controller.reviewedCount} / ${controller.totalCount} 確認済み',
+                style: const TextStyle(fontSize: 11, color: MaColors.type),
+              ),
+            ),
+            Expanded(
+              child: ListView.builder(
+                padding: const EdgeInsets.only(bottom: 6),
+                itemCount: changes.length,
+                itemBuilder: (context, i) => _row(changes[i]),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _row(ChangedFile file) {
+    final selected = file.path == controller.selectedPath;
+    final reviewed = controller.isReviewed(file.path);
+    final radius = BorderRadius.circular(14);
+    final dir = p.posix.dirname(file.path);
+    final adds = controller.additionsOf(file.path);
+    final dels = controller.deletionsOf(file.path);
+    final nameColor = reviewed
+        ? MaColors.textMuted
+        : (selected ? MaColors.selectionText : MaColors.text);
+    return SizedBox(
+      height: 30,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          borderRadius: radius,
+          hoverColor: MaColors.selection.withValues(alpha: 0.6),
+          onTap: () => controller.select(file.path),
+          child: Ink(
+            decoration: BoxDecoration(
+              color: selected ? MaColors.selection : null,
+              borderRadius: radius,
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Row(
+              children: [
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => controller.toggleReviewed(file.path),
+                  child: SizedBox(
+                    width: 22,
+                    child: Icon(
+                      reviewed
+                          ? Icons.check_circle_outline
+                          : Icons.radio_button_unchecked,
+                      size: 16,
+                      color: reviewed ? MaColors.accent : MaColors.textMuted,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(
+                          text: p.posix.basename(file.path),
+                          style: TextStyle(fontSize: 13, color: nameColor),
+                        ),
+                        if (dir != '.' && dir.isNotEmpty)
+                          TextSpan(
+                            text: '  $dir',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: MaColors.textMuted,
+                            ),
+                          ),
+                      ],
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                if (file.kind != ChangeKind.modified) ...[
+                  const SizedBox(width: 4),
+                  Text(
+                    changeKindLabel(file.kind),
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: MaColors.textMuted,
+                    ),
+                  ),
+                ],
+                if (adds > 0) ...[
+                  const SizedBox(width: 4),
+                  Text(
+                    '+$adds',
+                    style:
+                        const TextStyle(fontSize: 11, color: MaColors.added),
+                  ),
+                ],
+                if (dels > 0) ...[
+                  const SizedBox(width: 4),
+                  Text(
+                    '−$dels',
+                    style:
+                        const TextStyle(fontSize: 11, color: MaColors.removed),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

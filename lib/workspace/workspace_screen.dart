@@ -1,15 +1,24 @@
+import 'dart:async';
+
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
+import '../git/diff_parser.dart';
 import '../highlight/language_detector.dart';
+import '../review/review_controller.dart';
+import '../review/workspace_watcher.dart';
 import '../theme/ma_colors.dart';
+import '../widgets/changes_list_view.dart';
 import '../widgets/code_view.dart';
+import '../widgets/diff_view.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/file_tree_view.dart';
 import '../widgets/markdown_view.dart';
 import 'workspace_controller.dart';
+
+enum _Mode { changes, files }
 
 class WorkspaceScreen extends StatefulWidget {
   const WorkspaceScreen({super.key});
@@ -19,27 +28,44 @@ class WorkspaceScreen extends StatefulWidget {
 }
 
 class _WorkspaceScreenState extends State<WorkspaceScreen> {
-  late final WorkspaceController _controller;
+  late final WorkspaceController _workspace;
+  late final ReviewController _review;
+  late final WorkspaceWatcher _watcher;
+  _Mode _mode = _Mode.files;
   bool _showMarkdownSource = false;
   String? _lastSelectedPath;
 
   @override
   void initState() {
     super.initState();
-    _controller = WorkspaceController();
+    _workspace = WorkspaceController();
+    _review = ReviewController();
+    _watcher = WorkspaceWatcher();
   }
 
   @override
   void dispose() {
-    _controller.dispose();
+    _watcher.stop();
+    _review.dispose();
+    _workspace.dispose();
     super.dispose();
   }
 
   Future<void> _openFolder() async {
     final path = await getDirectoryPath(confirmButtonText: '開く');
     if (path != null) {
-      await _controller.openFolder(path);
+      await _workspace.openFolder(path);
+      await _review.open(path);
+      if (!mounted) return;
+      setState(() => _mode = _review.isRepo ? _Mode.changes : _Mode.files);
+      _watcher.start(path, _onDiskChange);
     }
+  }
+
+  void _onDiskChange() {
+    unawaited(_review.refresh());
+    unawaited(_workspace.refreshTree());
+    if (_mode == _Mode.files) unawaited(_workspace.reloadSelectedFile());
   }
 
   @override
@@ -48,17 +74,24 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
       bindings: {
         const SingleActivator(LogicalKeyboardKey.keyO, meta: true):
             _openFolder,
+        const SingleActivator(LogicalKeyboardKey.digit1, meta: true): () =>
+            setState(() => _mode = _Mode.changes),
+        const SingleActivator(LogicalKeyboardKey.digit2, meta: true): () =>
+            setState(() => _mode = _Mode.files),
+        const SingleActivator(LogicalKeyboardKey.enter, meta: true): () {
+          if (_mode == _Mode.changes) _review.markReviewedAndNext();
+        },
       },
       child: Focus(
         autofocus: true,
         child: ListenableBuilder(
-          listenable: _controller,
+          listenable: Listenable.merge([_workspace, _review]),
           builder: (context, _) {
-            if (_controller.selectedPath != _lastSelectedPath) {
-              _lastSelectedPath = _controller.selectedPath;
+            if (_workspace.selectedPath != _lastSelectedPath) {
+              _lastSelectedPath = _workspace.selectedPath;
               _showMarkdownSource = false;
             }
-            final root = _controller.rootPath;
+            final root = _workspace.rootPath;
             return Scaffold(
               backgroundColor: MaColors.background,
               body: Column(
@@ -87,6 +120,14 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
                             ),
                           ),
                         const Spacer(),
+                        if (root != null) ...[
+                          _pill('変更', _mode == _Mode.changes,
+                              () => setState(() => _mode = _Mode.changes)),
+                          const SizedBox(width: 4),
+                          _pill('ファイル', _mode == _Mode.files,
+                              () => setState(() => _mode = _Mode.files)),
+                          const SizedBox(width: 12),
+                        ],
                         TextButton.icon(
                           icon: const Icon(Icons.folder_open_outlined, size: 16),
                           label: const Text('フォルダを開く'),
@@ -95,7 +136,20 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
                       ],
                     ),
                   ),
-                  Container(height: 3, color: MaColors.track),
+                  Container(
+                    height: 3,
+                    color: MaColors.track,
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: AnimatedFractionallySizedBox(
+                        duration: const Duration(milliseconds: 300),
+                        curve: Curves.easeOut,
+                        widthFactor:
+                            _mode == _Mode.changes ? _review.progress : 0,
+                        child: Container(color: MaColors.accent),
+                      ),
+                    ),
+                  ),
                   Expanded(
                     child: Padding(
                       padding: const EdgeInsets.all(10),
@@ -103,7 +157,11 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
                         children: [
                           SizedBox(
                             width: 240,
-                            child: FileTreeView(_controller),
+                            child: root == null
+                                ? const SizedBox()
+                                : _mode == _Mode.changes
+                                    ? ChangesListView(_review)
+                                    : FileTreeView(_workspace),
                           ),
                           const SizedBox(width: 10),
                           Expanded(
@@ -113,7 +171,9 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
                                 borderRadius: BorderRadius.circular(14),
                               ),
                               clipBehavior: Clip.antiAlias,
-                              child: _buildContent(),
+                              child: _mode == _Mode.changes
+                                  ? _buildChangesContent()
+                                  : _buildFileContent(),
                             ),
                           ),
                         ],
@@ -129,8 +189,8 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     );
   }
 
-  Widget _buildContent() {
-    final c = _controller;
+  Widget _buildFileContent() {
+    final c = _workspace;
     final selected = c.selectedPath;
     if (c.rootPath == null) {
       return EmptyState(
@@ -179,9 +239,11 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
               ),
               const Spacer(),
               if (isMd) ...[
-                _toggleButton('プレビュー', !_showMarkdownSource, false),
+                _pill('プレビュー', !_showMarkdownSource,
+                    () => setState(() => _showMarkdownSource = false)),
                 const SizedBox(width: 4),
-                _toggleButton('ソース', _showMarkdownSource, true),
+                _pill('ソース', _showMarkdownSource,
+                    () => setState(() => _showMarkdownSource = true)),
               ],
             ],
           ),
@@ -195,17 +257,102 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     );
   }
 
-  Widget _toggleButton(String label, bool active, bool source) {
+  Widget _buildChangesContent() {
+    final r = _review;
+    if (_workspace.rootPath == null) {
+      return EmptyState(
+        title: 'フォルダを開いてレビューを始めましょう',
+        message: '⌘O でもフォルダを開けます',
+        actionLabel: 'フォルダを開く',
+        onAction: _openFolder,
+      );
+    }
+    if (!r.isRepo) {
+      return const EmptyState(
+        title: 'Gitリポジトリではありません',
+        message: '⌘2 でファイル表示に切り替えられます',
+      );
+    }
+    final selected = r.selectedPath;
+    if (selected == null) {
+      return const EmptyState(title: '確認するファイルはありません');
+    }
+    final reviewed = r.isReviewed(selected);
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
+          child: Row(
+            children: [
+              Flexible(
+                child: Text(
+                  selected,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: MaColors.textSecondary,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                '+${r.additionsOf(selected)}',
+                style: const TextStyle(fontSize: 12, color: MaColors.added),
+              ),
+              const SizedBox(width: 4),
+              Text(
+                '\u2212${r.deletionsOf(selected)}',
+                style: const TextStyle(fontSize: 12, color: MaColors.removed),
+              ),
+              const Spacer(),
+              TextButton(
+                style: TextButton.styleFrom(
+                  backgroundColor: reviewed ? MaColors.accentSoft : null,
+                  foregroundColor: reviewed
+                      ? MaColors.accentText
+                      : MaColors.textSecondary,
+                  textStyle: const TextStyle(fontSize: 12),
+                  minimumSize: const Size(0, 28),
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  shape: const StadiumBorder(),
+                ),
+                onPressed: () => r.toggleReviewed(selected),
+                child: reviewed
+                    ? const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.check, size: 14),
+                          SizedBox(width: 4),
+                          Text('確認済み'),
+                        ],
+                      )
+                    : const Text('確認済みにする  ⌘⏎'),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: DiffView(
+            diff: r.selectedDiff ?? ParsedDiff.empty,
+            path: selected,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _pill(String label, bool selected, VoidCallback onTap) {
     return TextButton(
       style: TextButton.styleFrom(
-        backgroundColor: active ? MaColors.selection : null,
+        backgroundColor: selected ? MaColors.selection : null,
         foregroundColor:
-            active ? MaColors.selectionText : MaColors.textSecondary,
+            selected ? MaColors.selectionText : MaColors.textSecondary,
         textStyle: const TextStyle(fontSize: 12),
         minimumSize: const Size(0, 28),
         padding: const EdgeInsets.symmetric(horizontal: 12),
       ),
-      onPressed: () => setState(() => _showMarkdownSource = source),
+      onPressed: onTap,
       child: Text(label),
     );
   }
