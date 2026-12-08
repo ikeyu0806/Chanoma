@@ -37,6 +37,38 @@ class CommentStore extends ChangeNotifier {
 
   int get count => _items.length;
 
+  List<ReviewComment> get unsent =>
+      _sorted(_items.where((c) => c.status == CommentStatus.open));
+
+  void markSent(Iterable<String> ids, String? Function(String path) fileHashOf) {
+    final wanted = ids.toSet();
+    final now = DateTime.now();
+    var changed = false;
+    for (var i = 0; i < _items.length; i++) {
+      final c = _items[i];
+      if (!wanted.contains(c.id)) continue;
+      _items[i] = c.copyWith(
+        status: CommentStatus.sent,
+        sentAt: now,
+        sentFileHash: fileHashOf(c.path),
+      );
+      changed = true;
+    }
+    if (changed) notifyListeners();
+  }
+
+  void setResolved(String id, bool resolved) {
+    final i = _items.indexWhere((c) => c.id == id);
+    if (i < 0) return;
+    final c = _items[i];
+    _items[i] = c.copyWith(
+      status: resolved
+          ? CommentStatus.resolved
+          : (c.sentAt != null ? CommentStatus.sent : CommentStatus.open),
+    );
+    notifyListeners();
+  }
+
   ReviewComment add({
     required String path,
     CommentSide? side,

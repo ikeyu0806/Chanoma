@@ -38,4 +38,50 @@ void main() {
     final added = s.add(path: 'a', body: 'z');
     expect(added.id, 'c13');
   });
+
+  test('markSent, setResolved and unsent', () {
+    final s = CommentStore();
+    final a = s.add(path: 'a', line: 1, side: CommentSide.newSide, body: 'x');
+    final b = s.add(path: 'b', body: 'y');
+    expect(s.unsent.map((c) => c.id), [a.id, b.id]);
+    s.markSent([a.id], (path) => 'hash-$path');
+    final sent = s.all.firstWhere((c) => c.id == a.id);
+    expect(sent.status, CommentStatus.sent);
+    expect(sent.sentFileHash, 'hash-a');
+    expect(sent.sentAt, isNotNull);
+    expect(s.unsent.map((c) => c.id), [b.id]);
+
+    s.setResolved(a.id, true);
+    expect(s.all.firstWhere((c) => c.id == a.id).status,
+        CommentStatus.resolved);
+    s.setResolved(a.id, false);
+    expect(s.all.firstWhere((c) => c.id == a.id).status, CommentStatus.sent);
+    s.setResolved(b.id, true);
+    s.setResolved(b.id, false);
+    expect(s.all.firstWhere((c) => c.id == b.id).status, CommentStatus.open);
+  });
+
+  test('JSON round-trip with status and missing fields', () {
+    final at = DateTime.utc(2026, 1, 2, 3, 4, 5);
+    final c = ReviewComment(
+      id: 'c1',
+      path: 'a',
+      body: 'x',
+      status: CommentStatus.sent,
+      sentAt: at,
+      sentFileHash: 'h',
+    );
+    final back = ReviewComment.fromJson(c.toJson());
+    expect(back.status, CommentStatus.sent);
+    expect(back.sentAt, at);
+    expect(back.sentFileHash, 'h');
+    final old = ReviewComment.fromJson({'id': 'c2', 'path': 'a', 'body': 'y'});
+    expect(old.status, CommentStatus.open);
+    expect(old.sentAt, isNull);
+    expect(old.sentFileHash, isNull);
+    expect(
+      ReviewComment.fromJson({...c.toJson(), 'status': 'resolved'}).status,
+      CommentStatus.resolved,
+    );
+  });
 }
