@@ -335,12 +335,11 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
                                 ),
                                 clipBehavior: Clip.antiAlias,
                                 child: Stack(
+                                  fit: StackFit.expand,
                                   children: [
-                                    Positioned.fill(
-                                      child: _mode == _Mode.changes
-                                          ? _buildChangesContent()
-                                          : _buildFileContent(),
-                                    ),
+                                    _mode == _Mode.changes
+                                        ? _buildChangesContent()
+                                        : _buildFileContent(),
                                     ListenableBuilder(
                                       listenable: _timer,
                                       builder: (context, _) {
@@ -349,12 +348,10 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
                                             _timer.phase != FocusPhase.focus &&
                                             !_restOverlayDismissed;
                                         if (!show) return const SizedBox.shrink();
-                                        return Positioned.fill(
-                                          child: RestOverlay(
-                                            timer: _timer,
-                                            onDismiss: () => setState(
-                                              () => _restOverlayDismissed = true,
-                                            ),
+                                        return RestOverlay(
+                                          timer: _timer,
+                                          onDismiss: () => setState(
+                                            () => _restOverlayDismissed = true,
                                           ),
                                         );
                                       },
