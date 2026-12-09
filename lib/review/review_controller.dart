@@ -62,6 +62,8 @@ class ReviewController extends ChangeNotifier {
 
   @override
   void dispose() {
+    // Refreshes still running drop their results instead of notifying.
+    _generation++;
     _detach(_marks);
     super.dispose();
   }

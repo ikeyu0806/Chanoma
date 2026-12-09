@@ -20,6 +20,7 @@ class EditorTabBar extends StatefulWidget {
     required this.onClose,
     required this.onPin,
     this.isReviewed,
+    this.isDirty,
   });
 
   final EditorGroup group;
@@ -32,6 +33,9 @@ class EditorTabBar extends StatefulWidget {
 
   /// Review state of a diff editor's path (shown as a check next to ±).
   final bool Function(String path)? isReviewed;
+
+  /// Whether a file editor's path has unsaved changes (● instead of ×).
+  final bool Function(String path)? isDirty;
 
   @override
   State<EditorTabBar> createState() => _EditorTabBarState();
@@ -89,6 +93,9 @@ class _EditorTabBarState extends State<EditorTabBar> {
                 reviewed:
                     g.editors[i].kind == EditorKind.diff &&
                     (widget.isReviewed?.call(g.editors[i].path) ?? false),
+                dirty:
+                    g.editors[i].kind == EditorKind.file &&
+                    (widget.isDirty?.call(g.editors[i].path) ?? false),
                 onTap: () {
                   final id = g.editors[i].id;
                   widget.onSelect(id);
@@ -111,6 +118,7 @@ class _EditorTabItem extends StatefulWidget {
     required this.active,
     required this.focused,
     required this.reviewed,
+    this.dirty = false,
     required this.onTap,
     required this.onClose,
   });
@@ -120,6 +128,7 @@ class _EditorTabItem extends StatefulWidget {
   final bool active;
   final bool focused;
   final bool reviewed;
+  final bool dirty;
   final VoidCallback onTap;
   final VoidCallback onClose;
 
@@ -202,7 +211,7 @@ class _EditorTabItemState extends State<_EditorTabItem> {
                           const SizedBox(width: 6),
                           SizedBox(
                             width: 18,
-                            child: _hover || active
+                            child: _hover || (active && !widget.dirty)
                                 ? InkWell(
                                     key: Key('editor-tab-close-${tab.id}'),
                                     borderRadius: BorderRadius.circular(9),
@@ -213,6 +222,17 @@ class _EditorTabItemState extends State<_EditorTabItem> {
                                       color: _hover
                                           ? MaColors.textSecondary
                                           : MaColors.textMuted,
+                                    ),
+                                  )
+                                : widget.dirty
+                                ? Center(
+                                    key: Key('unsaved-mark-${tab.id}'),
+                                    child: Text(
+                                      '●',
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        color: MaColors.warning,
+                                      ),
                                     ),
                                   )
                                 : null,

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -6,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
 import '../ai/ai_notes_controller.dart';
+import '../editing/edit_buffer.dart';
 import '../ai/claude_log_reader.dart';
 import '../git/diff_parser.dart';
 import '../highlight/language_detector.dart';
@@ -18,6 +20,7 @@ import '../review/risk_detector.dart';
 import '../search/find_controller.dart';
 import '../theme/ma_colors.dart';
 import '../widgets/ai_notes_panel.dart';
+import '../widgets/code_edit_field.dart';
 import '../widgets/code_view.dart';
 import '../widgets/diff_view.dart';
 import '../widgets/empty_state.dart';
@@ -36,10 +39,12 @@ class EditorEnv {
     required this.review,
     required this.comments,
     required this.aiNotes,
+    required this.buffers,
     required this.diskTick,
     required this.loading,
     required this.editTemplates,
     required this.openFolder,
+    required this.focusWindow,
   });
 
   final AppServices services;
@@ -48,6 +53,9 @@ class EditorEnv {
   final CommentStore comments;
   final AiNotesController aiNotes;
 
+  /// Text, mode and unsaved changes of open files.
+  final EditBuffers buffers;
+
   /// Bumped when files changed on disk (file editors reload).
   final ValueListenable<int> diskTick;
 
@@ -55,6 +63,9 @@ class EditorEnv {
   final bool loading;
   final VoidCallback editTemplates;
   final VoidCallback openFolder;
+
+  /// Gives the keyboard back to the window (bare keys work again).
+  final VoidCallback focusWindow;
 
   CommentState commentState(ReviewComment c) =>
       commentStateOf(c, review.diffHashOf(c.path));
@@ -71,6 +82,7 @@ class EditorContent extends StatefulWidget {
     required this.find,
     required this.jumpToLine,
     required this.onAct,
+    required this.onClose,
   });
 
   final EditorEnv env;
@@ -81,11 +93,14 @@ class EditorContent extends StatefulWidget {
   /// The user acted on this editor (e.g. started a note): keep it open.
   final VoidCallback onAct;
 
+  /// `:q` closes this editor.
+  final VoidCallback onClose;
+
   @override
-  State<EditorContent> createState() => _EditorContentState();
+  State<EditorContent> createState() => EditorContentState();
 }
 
-class _EditorContentState extends State<EditorContent> {
+class EditorContentState extends State<EditorContent> {
   bool _showMarkdownSource = false;
   bool _mdDiffRendered = true;
   int _fileCommentRequest = 0;
@@ -114,7 +129,109 @@ class _EditorContentState extends State<EditorContent> {
   void dispose() {
     env.diskTick.removeListener(_reload);
     env.comments.removeListener(_onComments);
+    final b = _buffer;
+    if (b != null) {
+      b.removeListener(_onBuffer);
+      b.leaveInsert();
+      env.buffers.release(b.path);
+    }
     super.dispose();
+  }
+
+  // ---- Editing (vim-like) ----
+
+  EditBuffer? _buffer;
+  EditMode? _lastMode;
+
+  void _attach(String content) {
+    final b = env.buffers.open(tab.path, content);
+    if (identical(b, _buffer)) {
+      b.diskChanged(content);
+      return;
+    }
+    _buffer?.removeListener(_onBuffer);
+    _buffer = b;
+    _lastMode = b.mode;
+    b.addListener(_onBuffer);
+    b.diskChanged(content);
+  }
+
+  void _onBuffer() {
+    final b = _buffer!;
+    if (b.mode != _lastMode) {
+      _lastMode = b.mode;
+      if (b.mode == EditMode.insert) widget.onAct();
+      if (b.mode == EditMode.normal) env.focusWindow();
+      if (mounted) setState(() {});
+    }
+  }
+
+  /// Enters insert mode with a vim key. False when this isn't a file that
+  /// can be edited.
+  bool startInsert([String key = 'i']) {
+    final b = _buffer;
+    if (b == null || _error != null) return false;
+    if (b.mode == EditMode.insert) return true;
+    if (_isMarkdown(tab.path)) _showMarkdownSource = true;
+    b.enterInsert(key);
+    return true;
+  }
+
+  /// Opens the `:` command line.
+  bool openCommandLine() {
+    final b = _buffer;
+    if (b == null || _error != null) return false;
+    b.openCommandLine();
+    return true;
+  }
+
+  /// ⌘S / `:w`.
+  bool save() {
+    final b = _buffer;
+    if (b == null || _error != null) return false;
+    unawaited(b.save());
+    return true;
+  }
+
+  Future<void> _runEx(String input) async {
+    final b = _buffer!;
+    final cmd = parseExCommand(input);
+    if (b.mode == EditMode.command) b.cancelCommandLine();
+    switch (cmd) {
+      case ExWrite():
+        await b.save();
+      case ExWriteQuit():
+        if (await b.save()) widget.onClose();
+      case ExQuit(force: false):
+        if (b.dirty) {
+          b.report(
+            'no write since last change (:q! discards, :wq saves)',
+            error: true,
+          );
+        } else {
+          widget.onClose();
+        }
+      case ExQuit(force: true):
+        b.removeListener(_onBuffer);
+        _buffer = null;
+        env.buffers.discard(b.path);
+        widget.onClose();
+      case ExRevert():
+        b.revert();
+      case ExGoToLine(:final line):
+        b.moveCaretToLine(line);
+        _jumpTo(line);
+      case ExUnknown(:final text):
+        if (text.isNotEmpty) b.report('not a command: $text', error: true);
+    }
+  }
+
+  void _jumpTo(int line) {
+    final jump = widget.jumpToLine;
+    if (jump is ValueNotifier<int?>) {
+      jump.value = null;
+      jump.value = line;
+    }
   }
 
   void _onComments() {
@@ -135,6 +252,7 @@ class _EditorContentState extends State<EditorContent> {
       error = 'File was deleted';
     }
     if (!mounted || id != _loadId) return;
+    if (content != null && error == null) _attach(content);
     if (!initial && content == _content && error == _error) return;
     setState(() {
       _content = content;
@@ -185,49 +303,80 @@ class _EditorContentState extends State<EditorContent> {
         : path;
     final error = _error;
     if (error != null) return EmptyState(title: error, message: shown);
-    final content = _content ?? '';
+    final buffer = _buffer;
     final isMd = _isMarkdown(path);
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  shown,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 12, color: MaColors.textSecondary),
-                ),
+    if (buffer == null) {
+      return EmptyState(title: 'couldn\'t open the file', message: shown);
+    }
+    return ListenableBuilder(
+      listenable: buffer,
+      builder: (context, _) {
+        final content = buffer.text;
+        final inserting = buffer.mode == EditMode.insert;
+        return Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      buffer.dirty ? '$shown  ●' : shown,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: MaColors.textSecondary,
+                      ),
+                    ),
+                  ),
+                  if (isMd && !inserting) ...[
+                    _pill(
+                      'preview',
+                      !_showMarkdownSource,
+                      () => setState(() => _showMarkdownSource = false),
+                    ),
+                    const SizedBox(width: 4),
+                    _pill(
+                      'source',
+                      _showMarkdownSource,
+                      () => setState(() => _showMarkdownSource = true),
+                    ),
+                    const SizedBox(width: 12),
+                  ],
+                  if (buffer.dirty) ...[
+                    _pill('save  ⌘S', false, save),
+                    const SizedBox(width: 4),
+                  ],
+                  Tooltip(
+                    message: inserting
+                        ? 'back to read only (esc)'
+                        : 'edit this file (i)',
+                    child: _pill(
+                      inserting ? 'done' : 'edit',
+                      inserting,
+                      inserting ? buffer.leaveInsert : startInsert,
+                    ),
+                  ),
+                ],
               ),
-              if (isMd) ...[
-                _pill(
-                  'preview',
-                  !_showMarkdownSource,
-                  () => setState(() => _showMarkdownSource = false),
-                ),
-                const SizedBox(width: 4),
-                _pill(
-                  'source',
-                  _showMarkdownSource,
-                  () => setState(() => _showMarkdownSource = true),
-                ),
-              ],
-            ],
-          ),
-        ),
-        Expanded(
-          child: isMd && !_showMarkdownSource
-              ? MarkdownView(data: content, filePath: path)
-              : CodeView(
-                  code: content,
-                  path: path,
-                  find: widget.find,
-                  jumpToLine: widget.jumpToLine,
-                ),
-        ),
-      ],
+            ),
+            Expanded(
+              child: inserting
+                  ? CodeEditField(buffer: buffer)
+                  : isMd && !_showMarkdownSource
+                  ? MarkdownView(data: content, filePath: path)
+                  : CodeView(
+                      code: content,
+                      path: path,
+                      find: widget.find,
+                      jumpToLine: widget.jumpToLine,
+                    ),
+            ),
+            ModeLine(buffer: buffer, onExCommand: _runEx),
+          ],
+        );
+      },
     );
   }
 

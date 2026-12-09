@@ -7,6 +7,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
 import '../ai/ai_notes_controller.dart';
+import '../editing/edit_buffer.dart';
+import '../editing/new_file.dart';
 import '../git/review_range.dart';
 import '../persistence/app_state_store.dart';
 import '../platform/new_window.dart';
@@ -26,6 +28,7 @@ import '../widgets/changes_list_view.dart';
 import '../widgets/command_palette.dart';
 import '../widgets/file_tree_view.dart';
 import '../widgets/focus_status_bar.dart';
+import '../widgets/new_file_dialog.dart';
 import '../widgets/quick_open_dialog.dart';
 import '../widgets/rest_overlay.dart';
 import '../widgets/review_summary_dialog.dart';
@@ -71,6 +74,7 @@ class _AppShellState extends State<AppShell> implements CommandHost {
   final TestRunner _tests = TestRunner();
   final CommentStore _noComments = CommentStore();
   final ValueNotifier<int> _diskTick = ValueNotifier(0);
+  final EditBuffers _buffers = EditBuffers();
   final ValueNotifier<String?> _hint = ValueNotifier(null);
   final FocusNode _rootFocus = FocusNode(debugLabel: 'window');
   final Map<String, GlobalKey<EditorGroupViewState>> _groupKeys = {};
@@ -142,6 +146,7 @@ class _AppShellState extends State<AppShell> implements CommandHost {
     _workspace.dispose();
     _noComments.dispose();
     _diskTick.dispose();
+    _buffers.dispose();
     _hint.dispose();
     _rootFocus.dispose();
     _layout.dispose();
@@ -491,6 +496,46 @@ class _AppShellState extends State<AppShell> implements CommandHost {
     ).whenComplete(controller.dispose);
   }
 
+  // ---- CommandHost: editing files ----
+
+  @override
+  bool startInsert(String key) => _activeGroupView?.startInsert(key) ?? false;
+
+  @override
+  bool openExCommand() => _activeGroupView?.openCommandLine() ?? false;
+
+  @override
+  bool saveFile() => _activeGroupView?.save() ?? false;
+
+  @override
+  Future<void> newFile() async {
+    final root = _workspace.rootPath;
+    if (root == null) return;
+    final active = _layout.activeEditor;
+    final start = newFileStartFolder(
+      root,
+      active?.kind == EditorKind.file ? active!.path : null,
+    );
+    final entry = await showNewFileDialog(context, root: root, start: start);
+    if (entry == null || !mounted) return;
+    setState(() {
+      _mode = SidebarMode.files;
+      _showSidebar = true;
+    });
+    await _workspace.refreshTree();
+    await _workspace.expandTo(
+      entry.isDirectory ? p.join(entry.path, '_') : entry.path,
+    );
+    if (entry.isDirectory || !mounted) return;
+    _openFile(entry.path, preview: false);
+    // Start typing in the new file once its editor has loaded it.
+    for (var i = 0; i < 20 && mounted; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      if (_layout.activeEditor?.path != entry.path) return;
+      if (startInsert('i')) return;
+    }
+  }
+
   // ---- CommandHost: review ----
 
   @override
@@ -691,6 +736,18 @@ class _AppShellState extends State<AppShell> implements CommandHost {
         }
       }
     }
+    final char = event.character;
+    if (char != null &&
+        event is KeyDownEvent &&
+        !keyboard.isMetaPressed &&
+        !keyboard.isControlPressed &&
+        !keyboard.isAltPressed) {
+      for (final c in _commands) {
+        if (c.characters.contains(char)) {
+          return c.run(this) ? KeyEventResult.handled : KeyEventResult.ignored;
+        }
+      }
+    }
     return KeyEventResult.ignored;
   }
 
@@ -705,10 +762,12 @@ class _AppShellState extends State<AppShell> implements CommandHost {
     review: _review,
     comments: _comments,
     aiNotes: _aiNotes,
+    buffers: _buffers,
     diskTick: _diskTick,
     loading: _loading,
     editTemplates: _editTemplates,
     openFolder: openFolder,
+    focusWindow: _rootFocus.requestFocus,
   );
 
   Widget _buildNode(GroupNode node, EditorEnv env, int groupCount) {
@@ -763,6 +822,7 @@ class _AppShellState extends State<AppShell> implements CommandHost {
         : FileTreeView(
             _workspace,
             activePath: _activeFilePath(),
+            onNewFile: newFile,
             onOpen: (path, {bool pin = false}) =>
                 _openFile(path, preview: !pin),
           );

@@ -43,7 +43,22 @@ class EditorGroupViewState extends State<EditorGroupView> {
   final FindController find = FindController();
   final GlobalKey _contentKey = GlobalKey();
   final ValueNotifier<int?> _jump = ValueNotifier(null);
+  final Map<String, GlobalKey<EditorContentState>> _contentKeys = {};
   String? _lastActiveId;
+
+  EditorContentState? get _activeContent {
+    final id = widget.group.active?.id;
+    return id == null ? null : _contentKeys[id]?.currentState;
+  }
+
+  /// Vim insert keys (`i` `a` `o` ...) in a file editor.
+  bool startInsert(String key) => _activeContent?.startInsert(key) ?? false;
+
+  /// `:` in a file editor.
+  bool openCommandLine() => _activeContent?.openCommandLine() ?? false;
+
+  /// ⌘S in a file editor.
+  bool save() => _activeContent?.save() ?? false;
 
   @override
   void dispose() {
@@ -161,13 +176,17 @@ class EditorGroupViewState extends State<EditorGroupView> {
             Column(
               children: [
                 if (widget.showTabBar && g.editors.isNotEmpty)
-                  EditorTabBar(
-                    group: g,
-                    focused: widget.focused,
-                    isReviewed: env.review.isReviewed,
-                    onSelect: (id) => widget.layout.activate(g.id, id),
-                    onClose: (id) => widget.layout.close(g.id, id),
-                    onPin: (id) => widget.layout.pin(g.id, id),
+                  ListenableBuilder(
+                    listenable: env.buffers,
+                    builder: (context, _) => EditorTabBar(
+                      group: g,
+                      focused: widget.focused,
+                      isReviewed: env.review.isReviewed,
+                      isDirty: env.buffers.isDirty,
+                      onSelect: (id) => widget.layout.activate(g.id, id),
+                      onClose: (id) => widget.layout.close(g.id, id),
+                      onPin: (id) => widget.layout.pin(g.id, id),
+                    ),
                   ),
                 Expanded(
                   child: ListenableBuilder(
@@ -221,13 +240,19 @@ class EditorGroupViewState extends State<EditorGroupView> {
         message: 'Pick a file on the left, or ⌘P to quick open.',
       );
     }
+    final live = {for (final e in widget.group.editors) e.id};
+    _contentKeys.removeWhere((id, _) => !live.contains(id));
     return EditorContent(
-      key: ValueKey(active.id),
+      key: _contentKeys.putIfAbsent(
+        active.id,
+        () => GlobalKey<EditorContentState>(),
+      ),
       env: env,
       tab: active,
       find: find,
       jumpToLine: _jump,
       onAct: () => widget.layout.pin(widget.group.id, active.id),
+      onClose: () => widget.layout.close(widget.group.id, active.id),
     );
   }
 }

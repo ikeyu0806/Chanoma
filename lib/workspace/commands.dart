@@ -42,6 +42,12 @@ abstract interface class CommandHost {
   bool scrollToTop();
   bool scrollToBottom();
 
+  // Editing files (vim-like).
+  bool startInsert(String key);
+  bool openExCommand();
+  bool saveFile();
+  void newFile();
+
   // Review.
   bool markReviewedAndNext();
   bool nextFile();
@@ -62,6 +68,7 @@ class AppCommand {
     this.activators = const [],
     this.chords = const [],
     this.keyActivators = const [],
+    this.characters = const [],
     this.palette = true,
     this.shortcutLabel,
   });
@@ -84,6 +91,10 @@ class AppCommand {
   /// Bare keys (j, k ...) that must not fire while a text field has focus.
   final List<SingleActivator> keyActivators;
 
+  /// Bare typed characters (`i`, `A`, `:` ...), matched by the character
+  /// so they work on any keyboard layout. Same rules as [keyActivators].
+  final List<String> characters;
+
   /// Whether the palette lists it.
   final bool palette;
   final String? shortcutLabel;
@@ -95,6 +106,7 @@ class AppCommand {
     if (activators.isNotEmpty) return activatorLabel(activators.first);
     if (chords.isNotEmpty) return '⌘K ${activatorLabel(chords.first)}';
     if (keyActivators.isNotEmpty) return activatorLabel(keyActivators.first);
+    if (characters.isNotEmpty) return characters.first;
     return '';
   }
 }
@@ -194,6 +206,21 @@ AppCommand _b(
   activators: keys,
   keyActivators: bare,
   shortcutLabel: shortcutLabel,
+);
+
+/// A command typed as a bare character; reports whether it did something.
+AppCommand _t(
+  String id,
+  String label,
+  bool Function(CommandHost h) run, {
+  required List<String> chars,
+  bool palette = true,
+}) => AppCommand(
+  id: id,
+  label: label,
+  run: run,
+  characters: chars,
+  palette: palette,
 );
 
 /// The key that starts a chord: ⌘K.
@@ -403,6 +430,45 @@ List<AppCommand> buildCommands() {
       'run tests',
       (h) => h.runTests(),
       keys: [_k(LogicalKeyboardKey.keyR, meta: true)],
+    ),
+    // Editing files (vim-like): read only until a key or the edit button.
+    _t(
+      'edit.insert',
+      'edit file (insert mode)',
+      (h) => h.startInsert('i'),
+      chars: ['i'],
+    ),
+    for (final (key, label) in const [
+      ('a', 'edit file after the caret'),
+      ('A', 'edit file at end of line'),
+      ('I', 'edit file at start of line'),
+      ('o', 'open a line below and edit'),
+      ('O', 'open a line above and edit'),
+    ])
+      _t(
+        'edit.insert.$key',
+        label,
+        (h) => h.startInsert(key),
+        chars: [key],
+        palette: false,
+      ),
+    _t(
+      'edit.command',
+      'vim command line (:w :q :wq)',
+      (h) => h.openExCommand(),
+      chars: [':'],
+    ),
+    _b(
+      'file.save',
+      'save file',
+      (h) => h.saveFile(),
+      keys: [_k(LogicalKeyboardKey.keyS, meta: true)],
+    ),
+    _c(
+      'file.new',
+      'new file',
+      (h) => h.newFile(),
+      keys: [_k(LogicalKeyboardKey.keyN, meta: true)],
     ),
     _b(
       'file.next',

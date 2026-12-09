@@ -10,6 +10,7 @@ class FileTreeView extends StatefulWidget {
     super.key,
     this.activePath,
     this.onOpen,
+    this.onNewFile,
   });
 
   final WorkspaceController controller;
@@ -19,6 +20,9 @@ class FileTreeView extends StatefulWidget {
 
   /// A file was clicked; [pin] is true on a double click.
   final void Function(String path, {bool pin})? onOpen;
+
+  /// The "new file" button was pressed.
+  final VoidCallback? onNewFile;
 
   @override
   State<FileTreeView> createState() => _FileTreeViewState();
@@ -35,7 +39,8 @@ class _FileTreeViewState extends State<FileTreeView> {
       builder: (context, _) {
         if (controller.rootPath == null) return const SizedBox();
         final rows = controller.visibleRows();
-        return ListView.builder(
+        final onNewFile = widget.onNewFile;
+        final list = ListView.builder(
           padding: const EdgeInsets.symmetric(vertical: 6),
           itemCount: rows.length,
           itemBuilder: (context, i) {
@@ -106,6 +111,40 @@ class _FileTreeViewState extends State<FileTreeView> {
               ),
             );
           },
+        );
+        if (onNewFile == null) return list;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Tooltip(
+                message: 'new file (⌘N) · end with / for a folder',
+                waitDuration: const Duration(milliseconds: 500),
+                child: TextButton.icon(
+                  key: const Key('new-file-button'),
+                  onPressed: onNewFile,
+                  icon: Icon(Icons.add, size: 15, color: MaColors.accent),
+                  label: Text(
+                    'new file',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: MaColors.textSecondary,
+                    ),
+                  ),
+                  style: TextButton.styleFrom(
+                    alignment: Alignment.centerLeft,
+                    minimumSize: const Size(0, 28),
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Expanded(child: list),
+          ],
         );
       },
     );

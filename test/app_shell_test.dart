@@ -204,6 +204,156 @@ void main() {
     expect(find.text('±'), findsNothing); // the open tab is a file editor
   });
 
+  Future<void> openFileTab(WidgetTester tester, String name) async {
+    await press(tester, LogicalKeyboardKey.keyE, meta: true, shift: true);
+    // The editor reads the file with real IO: start it in the real zone.
+    await tester.runAsync(() async {
+      await tester.tap(
+        find.descendant(
+          of: find.byType(FileTreeView),
+          matching: find.text(name),
+        ),
+      );
+      await tester.pump();
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    });
+    await settle(tester, ms: 300);
+  }
+
+  Future<void> exCommand(WidgetTester tester, String cmd) async {
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.semicolon, character: ':');
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.pump();
+    await tester.pump();
+    await tester.enterText(find.byKey(const Key('ex-command-field')), cmd);
+    // :w writes with real IO: run it in the real zone.
+    await tester.runAsync(() async {
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    });
+    await tester.pump();
+    await settle(tester, ms: 300);
+  }
+
+  testWidgets('files are read only until i; Esc then :w saves', (
+    tester,
+  ) async {
+    await pumpApp(tester, folder: repo.path);
+    await settle(tester);
+    await openFileTab(tester, 'b.txt');
+    expect(find.byKey(const Key('code-edit-field')), findsNothing);
+    expect(find.text('NORMAL · read only'), findsOneWidget);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyI, character: 'i');
+    await tester.pump();
+    await tester.pump();
+    final field = find.byKey(const Key('code-edit-field'));
+    expect(field, findsOneWidget);
+    expect(find.text('-- INSERT --'), findsOneWidget);
+
+    await tester.enterText(field, 'b1\nb2\nb3\n');
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    expect(field, findsNothing);
+    expect(find.byKey(const Key('mode-line-dirty')), findsOneWidget);
+    // The unsaved edit shows in the read-only view.
+    expect(find.textContaining('b3', findRichText: true), findsWidgets);
+
+    await exCommand(tester, 'w');
+    expect(
+      File(p.join(repo.path, 'b.txt')).readAsStringSync(),
+      'b1\nb2\nb3\n',
+    );
+    expect(find.byKey(const Key('mode-line-dirty')), findsNothing);
+  });
+
+  testWidgets(':q refuses unsaved changes, :q! drops them and closes', (
+    tester,
+  ) async {
+    await pumpApp(tester, folder: repo.path);
+    await settle(tester);
+    await openFileTab(tester, 'b.txt');
+    await tester.tap(find.text('edit'));
+    await tester.pump();
+    await tester.pump();
+    await tester.enterText(find.byKey(const Key('code-edit-field')), 'zzz');
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+
+    await exCommand(tester, 'q');
+    expect(tabs(), findsNWidgets(1));
+    expect(find.textContaining('no write since last change'), findsOneWidget);
+    await exCommand(tester, 'q!');
+    expect(tabs(), findsNothing);
+    expect(File(p.join(repo.path, 'b.txt')).readAsStringSync(), 'b1\nb2\n');
+  });
+
+  testWidgets('Cmd+S saves while typing', (tester) async {
+    await pumpApp(tester, folder: repo.path);
+    await settle(tester);
+    await openFileTab(tester, 'a.txt');
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyO, character: 'o');
+    await tester.pump();
+    await tester.pump();
+    await tester.enterText(find.byKey(const Key('code-edit-field')), 'hi\n');
+    await tester.runAsync(() async {
+      await press(tester, LogicalKeyboardKey.keyS, meta: true);
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    });
+    await settle(tester, ms: 300);
+    expect(File(p.join(repo.path, 'a.txt')).readAsStringSync(), 'hi\n');
+    expect(find.text('-- INSERT --'), findsOneWidget); // still typing
+  });
+
+  testWidgets('Cmd+N makes a new file and opens it ready to type', (
+    tester,
+  ) async {
+    await pumpApp(tester, folder: repo.path);
+    await settle(tester);
+    await press(tester, LogicalKeyboardKey.keyN, meta: true);
+    await tester.pump();
+    final field = find.byKey(const Key('new-file-field'));
+    expect(field, findsOneWidget);
+    await tester.enterText(field, 'notes/todo.md');
+    // Creating and reading the file is real IO: run it in the real zone.
+    await tester.runAsync(() async {
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      for (var i = 0; i < 10; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+        await tester.pump();
+      }
+    });
+    await settle(tester, ms: 300);
+    expect(File(p.join(repo.path, 'notes', 'todo.md')).existsSync(), isTrue);
+    expect(field, findsNothing);
+    expect(
+      find.descendant(of: tabs(), matching: find.text('todo.md')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const Key('code-edit-field')), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(FileTreeView),
+        matching: find.text('todo.md'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('the new file button says when the file exists', (tester) async {
+    await pumpApp(tester, folder: repo.path);
+    await settle(tester);
+    await press(tester, LogicalKeyboardKey.keyE, meta: true, shift: true);
+    await tester.tap(find.byKey(const Key('new-file-button')));
+    await tester.pump();
+    await tester.enterText(find.byKey(const Key('new-file-field')), 'a.txt');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await settle(tester, ms: 300);
+    expect(find.textContaining('already exists'), findsOneWidget);
+  });
+
   testWidgets('Cmd+Shift+P opens the palette and Enter runs a command', (
     tester,
   ) async {
