@@ -230,14 +230,14 @@ class EditorGroupViewState extends State<EditorGroupView> {
       if (env.workspace.rootPath == null) {
         return EmptyState(
           title: 'open a folder to begin',
-          message: '⌘O also opens a folder.',
+          message: '⌘O also opens a folder. ⌘N writes a memo.',
           actionLabel: 'open folder',
           onAction: env.openFolder,
         );
       }
       return const EmptyState(
         title: 'no editor open',
-        message: 'Pick a file on the left, or ⌘P to quick open.',
+        message: 'Pick a file on the left, or ⌘P to quick open. ⌘N writes a memo.',
       );
     }
     final live = {for (final e in widget.group.editors) e.id};

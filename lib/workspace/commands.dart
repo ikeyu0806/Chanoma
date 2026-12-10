@@ -46,8 +46,8 @@ abstract interface class CommandHost {
   bool startInsert(String key);
   bool openExCommand();
   bool saveFile();
+  void newMemo();
   void newFile();
-  void newFileAtPath();
   void openDraft();
 
   // Review.
@@ -467,18 +467,18 @@ List<AppCommand> buildCommands() {
       keys: [_k(LogicalKeyboardKey.keyS, meta: true)],
     ),
     _c(
-      'file.new',
-      'new file',
-      (h) => h.newFile(),
+      'file.memo',
+      'new memo',
+      (h) => h.newMemo(),
       keys: [_k(LogicalKeyboardKey.keyN, meta: true)],
     ),
     _c(
-      'file.newAtPath',
-      'new file or folder at path',
-      (h) => h.newFileAtPath(),
+      'file.new',
+      'new file or folder',
+      (h) => h.newFile(),
       keys: [_k(LogicalKeyboardKey.keyN, meta: true, alt: true)],
     ),
-    _c('file.openDraft', 'open untitled file', (h) => h.openDraft()),
+    _c('file.openDraft', 'open memo', (h) => h.openDraft()),
     _b(
       'file.next',
       'next changed file',

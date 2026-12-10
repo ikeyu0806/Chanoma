@@ -132,6 +132,17 @@ void main() {
     buffers.dispose();
   });
 
+  test('closing a buffer while it saves is fine', () async {
+    final dir = Directory.systemTemp.createTempSync('chanoma_buffer');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final b = EditBuffer('${dir.path}/a.txt', '');
+    b.controller.text = 'x';
+    final saving = b.save();
+    b.dispose();
+    expect(await saving, isTrue);
+    expect(File(b.path).readAsStringSync(), 'x');
+  });
+
   group('new file', () {
     test('resolves paths inside the folder only', () {
       final root = tmp.path;

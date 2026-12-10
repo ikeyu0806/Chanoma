@@ -69,10 +69,10 @@ class EditorEnv {
   /// Gives the keyboard back to the window (bare keys work again).
   final VoidCallback focusWindow;
 
-  /// Asks for a name and saves an untitled file under it.
+  /// Asks for a name and saves a memo under it.
   final Future<void> Function(String path, {bool close}) saveDraft;
 
-  /// Throws an untitled file away.
+  /// Throws a memo away.
   final void Function(String path) deleteDraft;
 
   CommentState commentState(ReviewComment c) =>
@@ -174,7 +174,7 @@ class EditorContentState extends State<EditorContent> {
     b.diskChanged(content);
   }
 
-  /// An untitled file opens ready to type, at its end.
+  /// A memo opens ready to type, at its end.
   void _resumeDraft() {
     final b = _buffer;
     if (b == null || !b.isDraft || b.mode != EditMode.normal) return;

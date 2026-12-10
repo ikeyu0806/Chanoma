@@ -279,7 +279,7 @@ class _AppShellState extends State<AppShell> implements CommandHost {
     }
   }
 
-  /// Closing an untitled file with nothing in it throws it away.
+  /// Closing a memo with nothing in it throws it away.
   void _tidyDrafts() {
     final open = {
       for (final g in _layout.groups)
@@ -528,9 +528,9 @@ class _AppShellState extends State<AppShell> implements CommandHost {
   @override
   bool saveFile() => _activeGroupView?.save() ?? false;
 
-  /// Opens an untitled file, ready to type in.
+  /// Opens a memo, ready to type in.
   @override
-  void newFile() {
+  void newMemo() {
     final String path;
     try {
       path = _drafts.create();
@@ -587,7 +587,7 @@ class _AppShellState extends State<AppShell> implements CommandHost {
   }
 
   @override
-  Future<void> newFileAtPath() async {
+  Future<void> newFile() async {
     final root = _workspace.rootPath;
     if (root == null) return;
     final active = _layout.activeEditor;
@@ -987,6 +987,7 @@ class _AppShellState extends State<AppShell> implements CommandHost {
               _mode = m;
               _showSidebar = true;
             }),
+            onMemo: newMemo,
             onOpenFolder: openFolder,
           ),
           Container(

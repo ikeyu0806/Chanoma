@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
-/// Untitled files: text typed before it has a name. Each one is a real file
+/// Memos: text typed before it has a name. Each one is a real file
 /// in [dir], outside any folder, so it survives closing the app.
 class Drafts {
   Drafts(this.dir);
@@ -11,11 +11,11 @@ class Drafts {
 
   bool isDraft(String path) => p.isWithin(dir.path, path);
 
-  /// Makes an empty `untitled-N`. Throws [FileSystemException].
+  /// Makes an empty `memo-N`. Throws [FileSystemException].
   String create() {
     dir.createSync(recursive: true);
     for (var n = 1; ; n++) {
-      final file = File(p.join(dir.path, 'untitled-$n'));
+      final file = File(p.join(dir.path, 'memo-$n'));
       if (file.existsSync()) continue;
       try {
         file.createSync(exclusive: true);

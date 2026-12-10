@@ -153,7 +153,7 @@ class EditBuffer extends ChangeNotifier {
 
   final String path;
 
-  /// An untitled file: every change is written at once, so nothing is lost.
+  /// A memo: every change is written at once, so nothing is lost.
   final bool isDraft;
   final TextEditingController controller;
   String _saved;
@@ -162,6 +162,7 @@ class EditBuffer extends ChangeNotifier {
   String? _message;
   bool _messageIsError = false;
   int _focusRequest = 0;
+  bool _disposed = false;
 
   EditMode get mode => _mode;
   String get text => controller.text;
@@ -247,10 +248,12 @@ class EditBuffer extends ChangeNotifier {
     try {
       await File(path).writeAsString(text, flush: true);
     } on FileSystemException catch (e) {
+      if (_disposed) return false;
       _say('couldn\'t write: ${e.osError?.message ?? e.message}', error: true);
       notifyListeners();
       return false;
     }
+    if (_disposed) return true; // closed while writing
     _saved = text;
     _dirty = controller.text != _saved;
     final lines = text.isEmpty ? 0 : const LineSplitter().convert(text).length;
@@ -290,6 +293,7 @@ class EditBuffer extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
     controller.removeListener(_onText);
     controller.dispose();
     super.dispose();
@@ -300,7 +304,7 @@ class EditBuffer extends ChangeNotifier {
 class EditBuffers extends ChangeNotifier {
   EditBuffers({this.isDraft});
 
-  /// Whether a path is an untitled file.
+  /// Whether a path is a memo.
   final bool Function(String path)? isDraft;
   final Map<String, EditBuffer> _buffers = {};
 

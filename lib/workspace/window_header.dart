@@ -25,6 +25,7 @@ class WindowHeader extends StatelessWidget {
     required this.onSummary,
     required this.onCopyNotes,
     required this.onMode,
+    required this.onMemo,
     required this.onOpenFolder,
   });
 
@@ -37,6 +38,7 @@ class WindowHeader extends StatelessWidget {
   final VoidCallback onSummary;
   final VoidCallback onCopyNotes;
   final ValueChanged<SidebarMode> onMode;
+  final VoidCallback onMemo;
   final VoidCallback onOpenFolder;
 
   static String shortPath(String path) {
@@ -103,6 +105,25 @@ class WindowHeader extends StatelessWidget {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
+                        Tooltip(
+                          message: 'Write a memo (⌘N)',
+                          child: TextButton.icon(
+                            key: const Key('memo-button'),
+                            style: TextButton.styleFrom(
+                              foregroundColor: MaColors.textSecondary,
+                              textStyle: const TextStyle(fontSize: 12),
+                              minimumSize: const Size(0, 28),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                              ),
+                              shape: const StadiumBorder(),
+                            ),
+                            icon: const Icon(Icons.edit_note, size: 16),
+                            label: const Text('memo'),
+                            onPressed: onMemo,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
                         if (root != null) ...[
                           _testPill(),
                           if (mode == SidebarMode.changes && showActions) ...[
