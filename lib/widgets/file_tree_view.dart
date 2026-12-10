@@ -119,7 +119,7 @@ class _FileTreeViewState extends State<FileTreeView> {
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Tooltip(
-                message: 'new file (⌘N) · end with / for a folder',
+                message: 'new file (⌘N) · at a path (⌘⌥N)',
                 waitDuration: const Duration(milliseconds: 500),
                 child: TextButton.icon(
                   key: const Key('new-file-button'),

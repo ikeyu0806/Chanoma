@@ -45,6 +45,8 @@ class EditorEnv {
     required this.editTemplates,
     required this.openFolder,
     required this.focusWindow,
+    required this.saveDraft,
+    required this.deleteDraft,
   });
 
   final AppServices services;
@@ -66,6 +68,12 @@ class EditorEnv {
 
   /// Gives the keyboard back to the window (bare keys work again).
   final VoidCallback focusWindow;
+
+  /// Asks for a name and saves an untitled file under it.
+  final Future<void> Function(String path, {bool close}) saveDraft;
+
+  /// Throws an untitled file away.
+  final void Function(String path) deleteDraft;
 
   CommentState commentState(ReviewComment c) =>
       commentStateOf(c, review.diffHashOf(c.path));
@@ -118,7 +126,13 @@ class EditorContentState extends State<EditorContent> {
     super.initState();
     if (tab.kind == EditorKind.file) {
       env.diskTick.addListener(_reload);
-      _load(initial: true);
+      final open = env.buffers.of(tab.path);
+      if (open != null) {
+        // Already in memory: show it at once, then check the disk.
+        _content = open.text;
+        _attach(open.text);
+      }
+      _load(initial: open == null);
     } else {
       env.comments.addListener(_onComments);
       _commentBaseline = env.comments.forPath(tab.path).length;
@@ -189,7 +203,7 @@ class EditorContentState extends State<EditorContent> {
   bool save() {
     final b = _buffer;
     if (b == null || _error != null) return false;
-    unawaited(b.save());
+    unawaited(b.isDraft ? env.saveDraft(b.path) : b.save());
     return true;
   }
 
@@ -199,9 +213,13 @@ class EditorContentState extends State<EditorContent> {
     if (b.mode == EditMode.command) b.cancelCommandLine();
     switch (cmd) {
       case ExWrite():
-        await b.save();
+        save();
       case ExWriteQuit():
-        if (await b.save()) widget.onClose();
+        if (b.isDraft) {
+          await env.saveDraft(b.path, close: true);
+        } else if (await b.save()) {
+          widget.onClose();
+        }
       case ExQuit(force: false):
         if (b.dirty) {
           b.report(
@@ -215,6 +233,7 @@ class EditorContentState extends State<EditorContent> {
         b.removeListener(_onBuffer);
         _buffer = null;
         env.buffers.discard(b.path);
+        if (b.isDraft) env.deleteDraft(b.path);
         widget.onClose();
       case ExRevert():
         b.revert();
@@ -321,7 +340,11 @@ class EditorContentState extends State<EditorContent> {
                 children: [
                   Expanded(
                     child: Text(
-                      buffer.dirty ? '$shown  ●' : shown,
+                      buffer.isDraft
+                          ? '${tab.basename} · kept until you save it as a file'
+                          : buffer.dirty
+                          ? '$shown  ●'
+                          : shown,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -344,7 +367,7 @@ class EditorContentState extends State<EditorContent> {
                     ),
                     const SizedBox(width: 12),
                   ],
-                  if (buffer.dirty) ...[
+                  if (buffer.dirty || buffer.isDraft) ...[
                     _pill('save  ⌘S', false, save),
                     const SizedBox(width: 4),
                   ],

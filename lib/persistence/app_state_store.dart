@@ -35,6 +35,9 @@ class AppStateStore {
 
   final Directory _baseDir;
 
+  /// Where untitled files are kept.
+  Directory get draftsDir => Directory('${_baseDir.path}/drafts');
+
   File get _settingsFile => File('${_baseDir.path}/settings.json');
 
   File _repoFile(String repoRoot) =>

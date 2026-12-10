@@ -47,6 +47,8 @@ abstract interface class CommandHost {
   bool openExCommand();
   bool saveFile();
   void newFile();
+  void newFileAtPath();
+  void openDraft();
 
   // Review.
   bool markReviewedAndNext();
@@ -470,6 +472,13 @@ List<AppCommand> buildCommands() {
       (h) => h.newFile(),
       keys: [_k(LogicalKeyboardKey.keyN, meta: true)],
     ),
+    _c(
+      'file.newAtPath',
+      'new file or folder at path',
+      (h) => h.newFileAtPath(),
+      keys: [_k(LogicalKeyboardKey.keyN, meta: true, alt: true)],
+    ),
+    _c('file.openDraft', 'open untitled file', (h) => h.openDraft()),
     _b(
       'file.next',
       'next changed file',

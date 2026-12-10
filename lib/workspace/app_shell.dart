@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
 import '../ai/ai_notes_controller.dart';
+import '../editing/drafts.dart';
 import '../editing/edit_buffer.dart';
 import '../editing/new_file.dart';
 import '../git/review_range.dart';
@@ -74,7 +75,9 @@ class _AppShellState extends State<AppShell> implements CommandHost {
   final TestRunner _tests = TestRunner();
   final CommentStore _noComments = CommentStore();
   final ValueNotifier<int> _diskTick = ValueNotifier(0);
-  final EditBuffers _buffers = EditBuffers();
+  late final Drafts _drafts = Drafts(_services.stateStore.draftsDir);
+  late final EditBuffers _buffers = EditBuffers(isDraft: _drafts.isDraft);
+  Set<String> _openDrafts = {};
   final ValueNotifier<String?> _hint = ValueNotifier(null);
   final FocusNode _rootFocus = FocusNode(debugLabel: 'window');
   final Map<String, GlobalKey<EditorGroupViewState>> _groupKeys = {};
@@ -262,6 +265,7 @@ class _AppShellState extends State<AppShell> implements CommandHost {
   // ---- Layout persistence and sync ----
 
   void _onLayoutChange() {
+    _tidyDrafts();
     if (_editorsReady && !_restoring && _folder != null) {
       _saveTimer?.cancel();
       _saveTimer = Timer(const Duration(milliseconds: 500), _saveEditors);
@@ -273,6 +277,23 @@ class _AppShellState extends State<AppShell> implements CommandHost {
         _review.changes.any((c) => c.path == a.path)) {
       _review.select(a.path);
     }
+  }
+
+  /// Closing an untitled file with nothing in it throws it away.
+  void _tidyDrafts() {
+    final open = {
+      for (final g in _layout.groups)
+        for (final e in g.editors)
+          if (e.kind == EditorKind.file && _drafts.isDraft(e.path)) e.path,
+    };
+    if (!_restoring) {
+      for (final path in _openDrafts.difference(open)) {
+        if (!_drafts.isBlank(path)) continue;
+        _drafts.delete(path);
+        _layout.forgetClosed(path);
+      }
+    }
+    _openDrafts = open;
   }
 
   void _saveEditors() {
@@ -507,8 +528,66 @@ class _AppShellState extends State<AppShell> implements CommandHost {
   @override
   bool saveFile() => _activeGroupView?.save() ?? false;
 
+  /// Opens an untitled file, ready to type in.
   @override
-  Future<void> newFile() async {
+  void newFile() {
+    final String path;
+    try {
+      path = _drafts.create();
+    } on FileSystemException catch (e) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          _snackBar('Couldn\'t create: ${e.osError?.message ?? e.message}'),
+        );
+      return;
+    }
+    _buffers.open(path, '').enterInsert();
+    _openFile(path, preview: false);
+  }
+
+  Future<void> _saveDraft(String path, {bool close = false}) async {
+    final root = _workspace.rootPath;
+    if (root == null) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(_snackBar('Open a folder to save this in'));
+      return;
+    }
+    final draft = _buffers.of(path);
+    if (draft == null) return;
+    final entry = await showNewFileDialog(
+      context,
+      root: root,
+      content: draft.text,
+    );
+    if (entry == null || !mounted) return;
+    if (!close && draft.mode == EditMode.insert) {
+      // Keep typing where the caret was.
+      final saved = _buffers.open(entry.path, draft.text);
+      saved.controller.selection = draft.controller.selection;
+      saved.enterInsert();
+    }
+    _layout.replaceFile(path, entry.path);
+    _drafts.delete(path);
+    if (close) _layout.closeActive();
+    await _workspace.refreshTree();
+    await _workspace.expandTo(entry.path);
+  }
+
+  @override
+  Future<void> openDraft() async {
+    final name = await showQuickOpenDialog(
+      context,
+      loadFiles: () async => _drafts.names(),
+      changedPaths: const {},
+    );
+    if (name == null || !mounted) return;
+    _openFile(p.join(_drafts.dir.path, name), preview: false);
+  }
+
+  @override
+  Future<void> newFileAtPath() async {
     final root = _workspace.rootPath;
     if (root == null) return;
     final active = _layout.activeEditor;
@@ -768,6 +847,8 @@ class _AppShellState extends State<AppShell> implements CommandHost {
     editTemplates: _editTemplates,
     openFolder: openFolder,
     focusWindow: _rootFocus.requestFocus,
+    saveDraft: _saveDraft,
+    deleteDraft: _drafts.delete,
   );
 
   Widget _buildNode(GroupNode node, EditorEnv env, int groupCount) {

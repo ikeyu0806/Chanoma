@@ -5,23 +5,34 @@ import '../theme/ma_colors.dart';
 
 /// Asks for a path under [root] and creates it. [start] pre-fills the
 /// field (usually the active file's folder). A trailing `/` makes a folder.
+/// With [content] it saves that text as a new file instead.
 Future<NewEntry?> showNewFileDialog(
   BuildContext context, {
   required String root,
   String start = '',
+  String? content,
 }) {
   return showDialog<NewEntry>(
     context: context,
     barrierColor: Colors.black26,
-    builder: (context) => _NewFileDialog(root: root, start: start),
+    builder: (context) => _NewFileDialog(
+      root: root,
+      start: start,
+      content: content,
+    ),
   );
 }
 
 class _NewFileDialog extends StatefulWidget {
-  const _NewFileDialog({required this.root, required this.start});
+  const _NewFileDialog({
+    required this.root,
+    required this.start,
+    this.content,
+  });
 
   final String root;
   final String start;
+  final String? content;
 
   @override
   State<_NewFileDialog> createState() => _NewFileDialogState();
@@ -43,7 +54,11 @@ class _NewFileDialogState extends State<_NewFileDialog> {
   Future<void> _submit() async {
     if (_busy) return;
     setState(() => _busy = true);
-    final (entry, error) = await createEntry(widget.root, _controller.text);
+    final (entry, error) = await createEntry(
+      widget.root,
+      _controller.text,
+      content: widget.content,
+    );
     if (!mounted) return;
     if (entry != null) {
       Navigator.of(context).pop(entry);
@@ -80,7 +95,9 @@ class _NewFileDialogState extends State<_NewFileDialog> {
                     autocorrect: false,
                     style: TextStyle(fontSize: 14, color: MaColors.text),
                     decoration: InputDecoration(
-                      hintText: 'new file, e.g. lib/foo.dart',
+                      hintText: widget.content != null
+                          ? 'save as, e.g. notes/todo.md'
+                          : 'new file, e.g. lib/foo.dart',
                       hintStyle: TextStyle(
                         fontSize: 14,
                         color: MaColors.textMuted,
@@ -93,7 +110,10 @@ class _NewFileDialogState extends State<_NewFileDialog> {
                     onSubmitted: (_) => _submit(),
                   ),
                   Text(
-                    _error ?? 'enter creates it · end with / for a folder',
+                    _error ??
+                        (widget.content != null
+                            ? 'enter saves it'
+                            : 'enter creates it · end with / for a folder'),
                     key: const Key('new-file-hint'),
                     style: _error != null
                         ? muted.copyWith(color: MaColors.removed)

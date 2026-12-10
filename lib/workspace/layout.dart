@@ -406,6 +406,31 @@ class EditorLayout extends ChangeNotifier {
     return true;
   }
 
+  /// The file at [from] was saved as [to]: its editors show [to] instead.
+  void replaceFile(String from, String to) {
+    for (final g in groups) {
+      for (var i = 0; i < g.editors.length; i++) {
+        final old = g.editors[i];
+        if (old.kind != EditorKind.file || old.path != from) continue;
+        final tab = EditorTab(
+          id: _newId('e'),
+          kind: EditorKind.file,
+          path: to,
+          pinned: true,
+        );
+        g.editors[i] = tab;
+        if (g.activeId == old.id) g.activeId = tab.id;
+      }
+    }
+    forgetClosed(from);
+    notifyListeners();
+  }
+
+  /// [path] is gone for good: it can't be reopened.
+  void forgetClosed(String path) => _closed.removeWhere(
+    (c) => c.kind == EditorKind.file && c.path == path,
+  );
+
   // ---- Closing ----
 
   void _remember(EditorGroup g, EditorTab t, int index) {

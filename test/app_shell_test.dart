@@ -311,12 +311,12 @@ void main() {
     expect(find.text('-- INSERT --'), findsOneWidget); // still typing
   });
 
-  testWidgets('Cmd+N makes a new file and opens it ready to type', (
+  testWidgets('Cmd+Alt+N makes a file at a path, ready to type', (
     tester,
   ) async {
     await pumpApp(tester, folder: repo.path);
     await settle(tester);
-    await press(tester, LogicalKeyboardKey.keyN, meta: true);
+    await press(tester, LogicalKeyboardKey.keyN, meta: true, alt: true);
     await tester.pump();
     final field = find.byKey(const Key('new-file-field'));
     expect(field, findsOneWidget);
@@ -346,11 +346,114 @@ void main() {
     );
   });
 
-  testWidgets('the new file button says when the file exists', (tester) async {
+  testWidgets('the new file button opens an untitled file ready to type', (
+    tester,
+  ) async {
     await pumpApp(tester, folder: repo.path);
     await settle(tester);
     await press(tester, LogicalKeyboardKey.keyE, meta: true, shift: true);
     await tester.tap(find.byKey(const Key('new-file-button')));
+    await tester.pump();
+    await tester.pump();
+    final field = find.byKey(const Key('code-edit-field'));
+    expect(field, findsOneWidget); // at once: no name asked
+    expect(tester.widget<TextField>(field).focusNode!.hasFocus, isTrue);
+    final draft = File(p.join(tmp.path, 'state', 'drafts', 'untitled-1'));
+    tester.testTextInput.enterText('memo');
+    await tester.pump();
+    expect(draft.readAsStringSync(), 'memo');
+    await settle(tester, ms: 300);
+    expect(find.text('memo'), findsOneWidget);
+
+    // Closing keeps it; Cmd+Shift+T brings it back.
+    await press(tester, LogicalKeyboardKey.keyW, meta: true);
+    await settle(tester, ms: 300);
+    expect(draft.existsSync(), isTrue);
+    await press(tester, LogicalKeyboardKey.keyT, meta: true, shift: true);
+    await settle(tester, ms: 1000);
+    expect(find.textContaining('kept until you save'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyI, character: 'i');
+    await tester.pump();
+    await tester.pump();
+
+    // Cmd+S gives it a name and stays in the file.
+    await press(tester, LogicalKeyboardKey.keyS, meta: true);
+    await tester.pump();
+    await tester.enterText(
+      find.byKey(const Key('new-file-field')),
+      'notes/memo.md',
+    );
+    await tester.runAsync(() async {
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      for (var i = 0; i < 10; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+        await tester.pump();
+      }
+    });
+    await settle(tester, ms: 500);
+    expect(
+      File(p.join(repo.path, 'notes', 'memo.md')).readAsStringSync(),
+      'memo',
+    );
+    expect(draft.existsSync(), isFalse);
+    expect(
+      find.descendant(of: tabs(), matching: find.text('memo.md')),
+      findsOneWidget,
+    );
+    expect(find.text('untitled-1'), findsNothing);
+    expect(find.text('-- INSERT --'), findsOneWidget);
+    expect(tester.widget<TextField>(field).focusNode!.hasFocus, isTrue);
+  });
+
+  testWidgets('an untitled file works without a folder; empty ones go', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await press(tester, LogicalKeyboardKey.keyN, meta: true);
+    await tester.pump();
+    final drafts = Directory(p.join(tmp.path, 'state', 'drafts'));
+    expect(find.byKey(const Key('code-edit-field')), findsOneWidget);
+    expect(drafts.listSync(), hasLength(1));
+    await press(tester, LogicalKeyboardKey.keyW, meta: true);
+    await settle(tester, ms: 300);
+    expect(drafts.listSync(), isEmpty);
+    expect(tabs(), findsNothing);
+
+    // :q! throws a written one away.
+    await press(tester, LogicalKeyboardKey.keyN, meta: true);
+    await tester.pump();
+    tester.testTextInput.enterText('x');
+    await settle(tester, ms: 300);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    await exCommand(tester, 'q!');
+    await settle(tester, ms: 300);
+    expect(drafts.listSync(), isEmpty);
+    expect(tabs(), findsNothing);
+  });
+
+  testWidgets('untitled files come back after a restart', (tester) async {
+    await pumpApp(tester, folder: repo.path);
+    await settle(tester);
+    await press(tester, LogicalKeyboardKey.keyN, meta: true);
+    await tester.pump();
+    tester.testTextInput.enterText('keep me');
+    await settle(tester, ms: 2500); // the layout is saved a moment later
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+    await pumpApp(tester, folder: repo.path);
+    await settle(tester);
+    expect(
+      find.descendant(of: tabs(), matching: find.text('untitled-1')),
+      findsOneWidget,
+    );
+    expect(find.textContaining('keep me', findRichText: true), findsWidgets);
+  });
+
+  testWidgets('a new file says when the file exists', (tester) async {
+    await pumpApp(tester, folder: repo.path);
+    await settle(tester);
+    await press(tester, LogicalKeyboardKey.keyN, meta: true, alt: true);
     await tester.pump();
     await tester.enterText(find.byKey(const Key('new-file-field')), 'a.txt');
     await tester.testTextInput.receiveAction(TextInputAction.done);

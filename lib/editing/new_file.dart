@@ -31,17 +31,26 @@ class NewEntry {
 
 /// Creates the file (or folder, with a trailing `/`) typed as [input] under
 /// [root], with any missing parent folders. Throws [FileSystemException] or
-/// returns an error message.
-Future<(NewEntry?, String?)> createEntry(String root, String input) async {
+/// returns an error message. With [content] it makes a file holding that
+/// text, never a folder.
+Future<(NewEntry?, String?)> createEntry(
+  String root,
+  String input, {
+  String? content,
+}) async {
   final (abs, error) = resolveNewPath(root, input);
   if (abs == null) return (null, error);
   final isDir = input.trim().endsWith('/');
+  if (isDir && content != null) return (null, 'type a file name');
   try {
     if (isDir) {
       await Directory(abs).create(recursive: true);
     } else {
       await Directory(p.dirname(abs)).create(recursive: true);
       await File(abs).create(exclusive: true);
+      if (content != null) {
+        await File(abs).writeAsString(content, flush: true);
+      }
     }
   } on FileSystemException catch (e) {
     return (null, 'couldn\'t create: ${e.osError?.message ?? e.message}');

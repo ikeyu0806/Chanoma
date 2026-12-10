@@ -145,13 +145,16 @@ int offsetOfLine(String text, int line) {
 /// One open file's text, mode and unsaved changes. Lives longer than the
 /// editor widget, so switching tabs keeps edits (like vim's hidden buffers).
 class EditBuffer extends ChangeNotifier {
-  EditBuffer(this.path, String text)
+  EditBuffer(this.path, String text, {this.isDraft = false})
     : _saved = text,
       controller = TextEditingController(text: text) {
     controller.addListener(_onText);
   }
 
   final String path;
+
+  /// An untitled file: every change is written at once, so nothing is lost.
+  final bool isDraft;
   final TextEditingController controller;
   String _saved;
   EditMode _mode = EditMode.normal;
@@ -172,9 +175,21 @@ class EditBuffer extends ChangeNotifier {
   int get focusRequest => _focusRequest;
 
   void _onText() {
+    if (isDraft && controller.text != _saved) _writeDraft();
     final d = controller.text != _saved;
     if (d != _dirty) {
       _dirty = d;
+      notifyListeners();
+    }
+  }
+
+  void _writeDraft() {
+    final text = controller.text;
+    try {
+      File(path).writeAsStringSync(text);
+      _saved = text;
+    } on FileSystemException catch (e) {
+      _say('couldn\'t keep: ${e.osError?.message ?? e.message}', error: true);
       notifyListeners();
     }
   }
@@ -255,7 +270,8 @@ class EditBuffer extends ChangeNotifier {
   /// The file changed on disk. Unsaved edits win; otherwise take the new
   /// text.
   void diskChanged(String text) {
-    if (_dirty || text == _saved) return;
+    // A draft is only written here; what was read may already be old.
+    if (isDraft || _dirty || text == _saved) return;
     final caret = controller.selection;
     _saved = text;
     controller.value = TextEditingValue(
@@ -282,6 +298,10 @@ class EditBuffer extends ChangeNotifier {
 
 /// Every open [EditBuffer] of the window, by absolute path.
 class EditBuffers extends ChangeNotifier {
+  EditBuffers({this.isDraft});
+
+  /// Whether a path is an untitled file.
+  final bool Function(String path)? isDraft;
   final Map<String, EditBuffer> _buffers = {};
 
   EditBuffer? of(String path) => _buffers[path];
@@ -295,7 +315,11 @@ class EditBuffers extends ChangeNotifier {
   EditBuffer open(String path, String text) {
     final existing = _buffers[path];
     if (existing != null) return existing;
-    final b = EditBuffer(path, text);
+    final b = EditBuffer(
+      path,
+      text,
+      isDraft: isDraft?.call(path) ?? false,
+    );
     var lastDirty = false;
     b.addListener(() {
       if (b.dirty != lastDirty) {

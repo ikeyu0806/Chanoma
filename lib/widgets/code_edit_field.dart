@@ -244,6 +244,8 @@ class _ModeLineState extends State<ModeLine> {
                     message ??
                         (b.mode == EditMode.normal
                             ? 'i edit   :w save   :q close'
+                            : b.isDraft
+                            ? 'esc done   ⌘S save as a file'
                             : 'esc done   ⌘S save'),
                     key: const Key('mode-line-message'),
                     maxLines: 1,
