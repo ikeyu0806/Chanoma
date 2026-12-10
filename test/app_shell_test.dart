@@ -372,9 +372,10 @@ void main() {
     await press(tester, LogicalKeyboardKey.keyT, meta: true, shift: true);
     await settle(tester, ms: 1000);
     expect(find.textContaining('kept until you save'), findsOneWidget);
-    await tester.sendKeyEvent(LogicalKeyboardKey.keyI, character: 'i');
-    await tester.pump();
-    await tester.pump();
+    // Ready to type again, at the end.
+    final reopened = tester.widget<TextField>(field);
+    expect(reopened.focusNode!.hasFocus, isTrue);
+    expect(reopened.controller!.selection.baseOffset, 4);
 
     // Cmd+S gives it a name and stays in the file.
     await press(tester, LogicalKeyboardKey.keyS, meta: true);
@@ -447,7 +448,11 @@ void main() {
       find.descendant(of: tabs(), matching: find.text('untitled-1')),
       findsOneWidget,
     );
-    expect(find.textContaining('keep me', findRichText: true), findsWidgets);
+    final field = tester.widget<TextField>(
+      find.byKey(const Key('code-edit-field')),
+    );
+    expect(field.controller!.text, 'keep me');
+    expect(field.focusNode!.hasFocus, isTrue);
   });
 
   testWidgets('a new file says when the file exists', (tester) async {

@@ -251,6 +251,7 @@ class EditorGroupViewState extends State<EditorGroupView> {
       tab: active,
       find: find,
       jumpToLine: _jump,
+      focused: widget.focused,
       onAct: () => widget.layout.pin(widget.group.id, active.id),
       onClose: () => widget.layout.close(widget.group.id, active.id),
     );

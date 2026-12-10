@@ -91,6 +91,7 @@ class EditorContent extends StatefulWidget {
     required this.jumpToLine,
     required this.onAct,
     required this.onClose,
+    this.focused = true,
   });
 
   final EditorEnv env;
@@ -103,6 +104,9 @@ class EditorContent extends StatefulWidget {
 
   /// `:q` closes this editor.
   final VoidCallback onClose;
+
+  /// Whether this editor's group has the focus.
+  final bool focused;
 
   @override
   State<EditorContent> createState() => EditorContentState();
@@ -168,6 +172,14 @@ class EditorContentState extends State<EditorContent> {
     _lastMode = b.mode;
     b.addListener(_onBuffer);
     b.diskChanged(content);
+  }
+
+  /// An untitled file opens ready to type, at its end.
+  void _resumeDraft() {
+    final b = _buffer;
+    if (b == null || !b.isDraft || b.mode != EditMode.normal) return;
+    b.controller.selection = TextSelection.collapsed(offset: b.text.length);
+    b.enterInsert();
   }
 
   void _onBuffer() {
@@ -271,7 +283,10 @@ class EditorContentState extends State<EditorContent> {
       error = 'File was deleted';
     }
     if (!mounted || id != _loadId) return;
-    if (content != null && error == null) _attach(content);
+    if (content != null && error == null) {
+      _attach(content);
+      if (initial && widget.focused) _resumeDraft();
+    }
     if (!initial && content == _content && error == _error) return;
     setState(() {
       _content = content;
