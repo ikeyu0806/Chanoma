@@ -300,7 +300,11 @@ void main() {
     await tester.enterText(find.byKey(const Key('code-edit-field')), 'hi\n');
     await tester.runAsync(() async {
       await press(tester, LogicalKeyboardKey.keyS, meta: true);
-      await Future<void>.delayed(const Duration(milliseconds: 200));
+      // Saving is real IO: wait for it, as a busy machine can be slow.
+      final file = File(p.join(repo.path, 'a.txt'));
+      for (var i = 0; i < 50 && file.readAsStringSync() != 'hi\n'; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
     });
     await settle(tester, ms: 300);
     expect(File(p.join(repo.path, 'a.txt')).readAsStringSync(), 'hi\n');
