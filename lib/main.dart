@@ -2,10 +2,10 @@ import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 
-import 'app.dart';
-import 'persistence/app_state_store.dart';
-import 'theme/ma_colors.dart';
-import 'theme/theme_controller.dart';
+import 'app/app.dart';
+import 'app/state/app_state_store.dart';
+import 'shared/theme/ma_colors.dart';
+import 'shared/theme/theme_controller.dart';
 
 Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
