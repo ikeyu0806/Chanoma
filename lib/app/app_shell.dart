@@ -10,15 +10,13 @@ import '../features/ai_notes/ai_notes_controller.dart';
 import '../features/editor/drafts.dart';
 import '../features/editor/edit_buffer.dart';
 import '../features/editor/layout.dart';
-import '../features/editor/widgets/split_view.dart';
 import '../features/files/new_file.dart';
 import '../features/files/widgets/file_tree_view.dart';
 import '../features/files/widgets/new_file_dialog.dart';
 import '../features/files/widgets/quick_open_dialog.dart';
 import '../features/files/workspace_controller.dart';
 import '../features/files/workspace_watcher.dart';
-import '../features/focus/focus_timer.dart';
-import '../features/focus/widgets/rest_overlay.dart';
+import '../features/focus/widgets/rest_overlay_layer.dart';
 import '../features/review/comment_progress.dart';
 import '../features/review/comment_store.dart';
 import '../features/review/review_comment.dart';
@@ -29,8 +27,7 @@ import '../features/review/widgets/changes_list_view.dart';
 import '../features/review/widgets/review_summary_dialog.dart';
 import '../features/review/widgets/template_editor_dialog.dart';
 import '../features/stats/widgets/stats_dialog.dart';
-import '../features/test_runner/test_command.dart';
-import '../features/test_runner/test_runner.dart';
+import '../features/test_runner/test_session.dart';
 import '../features/test_runner/widgets/test_command_dialog.dart';
 import '../features/test_runner/widgets/test_panel.dart';
 import '../shared/git/review_range.dart';
@@ -40,16 +37,19 @@ import 'app_services.dart';
 import 'commands/command_palette.dart';
 import 'commands/commands.dart';
 import 'commands/focus_utils.dart';
+import 'commands/key_dispatcher.dart';
+import 'editors/editor_area.dart';
 import 'editors/editor_group_view.dart';
 import 'editors/editor_views.dart';
 import 'platform/new_window.dart';
 import 'state/app_state_store.dart';
+import 'state/editor_persistence.dart';
 import 'state/repo_session.dart';
+import 'widgets/app_snack_bar.dart';
 import 'widgets/focus_status_bar.dart';
+import 'widgets/go_to_line_dialog.dart';
 import 'widgets/window_header.dart';
-
-const Duration _chordTimeout = Duration(milliseconds: 1500);
-const Duration _zenEscWindow = Duration(milliseconds: 800);
+import 'widgets/zen_hint.dart';
 
 /// The window, VS Code style: one folder, one sidebar (changes / files), an
 /// editor area of groups with tabs, one status bar and every shortcut.
@@ -69,10 +69,14 @@ class AppShell extends StatefulWidget {
 class _AppShellState extends State<AppShell> implements CommandHost {
   late final AppServices _services = AppServices(stateStore: widget.stateStore);
   final EditorLayout _layout = EditorLayout();
+  late final EditorPersistence _editors = EditorPersistence(
+    _layout,
+    _services.stateStore,
+  );
   final WorkspaceController _workspace = WorkspaceController();
   final ReviewController _review = ReviewController();
   final AiNotesController _aiNotes = AiNotesController();
-  final TestRunner _tests = TestRunner();
+  final TestSession _tests = TestSession();
   final CommentStore _noComments = CommentStore();
   final ValueNotifier<int> _diskTick = ValueNotifier(0);
   late final Drafts _drafts = Drafts(_services.stateStore.draftsDir);
@@ -87,6 +91,13 @@ class _AppShellState extends State<AppShell> implements CommandHost {
     this,
   );
 
+  late final KeyDispatcher _keys = KeyDispatcher(
+    commands: _commands,
+    host: this,
+    hint: _hint,
+    isZen: () => _zen,
+  );
+
   RepoSession? _session;
   String? _folder;
   bool _loading = false;
@@ -95,21 +106,7 @@ class _AppShellState extends State<AppShell> implements CommandHost {
   bool _showSidebar = true;
   bool _zen = false;
   int _zenEpoch = 0;
-  DateTime _zenEscAt = DateTime.fromMillisecondsSinceEpoch(0);
-  bool _testPanelOpen = false;
-  String? _testCommandOverride;
-  String? _detectedTestCommand;
   ReviewRange _lastRange = const ReviewRange.uncommitted();
-  bool _restOverlayDismissed = false;
-  FocusPhase _lastPhase = FocusPhase.focus;
-
-  bool _editorsReady = false;
-  bool _restoring = false;
-  Timer? _saveTimer;
-
-  bool _chordPending = false;
-  Timer? _chordTimer;
-
   CommentStore get _comments => _session?.comments ?? _noComments;
 
   @override
@@ -124,7 +121,6 @@ class _AppShellState extends State<AppShell> implements CommandHost {
     _review.onReviewed = _services.stats.recordReviewed;
     _review.addListener(_onReviewChange);
     _layout.addListener(_onLayoutChange);
-    _services.timer.addListener(_onTimerChange);
     final initial = widget.initialFolder;
     if (initial != null) {
       unawaited(_loadFolder(initial));
@@ -136,12 +132,10 @@ class _AppShellState extends State<AppShell> implements CommandHost {
   @override
   void dispose() {
     _loadToken++;
-    _services.timer.removeListener(_onTimerChange);
     _layout.removeListener(_onLayoutChange);
     _review.removeListener(_onReviewChange);
-    if (_saveTimer?.isActive ?? false) _saveEditors();
-    _saveTimer?.cancel();
-    _chordTimer?.cancel();
+    _editors.dispose();
+    _keys.dispose();
     _watcher.stop();
     _tests.dispose();
     _review.dispose();
@@ -176,15 +170,9 @@ class _AppShellState extends State<AppShell> implements CommandHost {
   }
 
   Future<void> _loadFolder(String path) async {
-    if (_saveTimer?.isActive ?? false) _saveEditors();
     final token = ++_loadToken;
-    _editorsReady = false;
-    _tests.stop();
-    _testCommandOverride = null;
-    _detectedTestCommand = null;
-    _restoring = true;
-    _layout.reset();
-    _restoring = false;
+    _tests.reset();
+    _editors.begin(path);
     setState(() {
       _folder = path;
       _loading = true;
@@ -197,18 +185,12 @@ class _AppShellState extends State<AppShell> implements CommandHost {
     }
     final previous = _session;
     _session = session;
-    _testCommandOverride = session.testCommand;
+    _tests.setOverride(session.testCommand);
     _lastRange = session.range;
     await _review.open(path, marks: session.marks, range: session.range);
     if (previous != null) _services.sessions.release(previous);
     if (!mounted || token != _loadToken) return;
-    unawaited(
-      detectTestCommand(path).then((c) {
-        if (mounted && _folder == path) {
-          setState(() => _detectedTestCommand = c);
-        }
-      }),
-    );
+    unawaited(_tests.detect(path));
     unawaited(_services.stateStore.saveLastFolder(path));
     _watcher.start(path, _onDiskChange);
     unawaited(
@@ -218,31 +200,22 @@ class _AppShellState extends State<AppShell> implements CommandHost {
       _mode = _review.isRepo ? SidebarMode.changes : SidebarMode.files;
       _loading = false;
     });
-    await _restoreEditors(path, token);
+    await _restoreEditors(token);
   }
 
-  Future<void> _restoreEditors(String folder, int token) async {
-    final saved = await _services.stateStore.loadEditors(folder);
-    if (!mounted || token != _loadToken) return;
-    final restored = EditorLayout.fromJson(saved);
-    if (restored != null) {
-      final changed = {for (final c in _review.changes) c.path};
-      restored.prune(
-        (t) => t.kind == EditorKind.diff
-            ? changed.contains(t.path)
-            : File(t.path).existsSync(),
-      );
-      _restoring = true;
-      _layout.replaceWith(restored);
-      _restoring = false;
-      _editorsReady = true;
-    } else {
-      _editorsReady = true;
-      final first = _review.selectedPath;
-      if (_review.isRepo && first != null) {
-        _layout.open(EditorKind.diff, first, preview: true);
-      }
-    }
+  Future<void> _restoreEditors(int token) async {
+    await _editors.restore(
+      isCurrent: () => mounted && token == _loadToken,
+      stillExists: (t) => t.kind == EditorKind.diff
+          ? _review.changes.any((c) => c.path == t.path)
+          : File(t.path).existsSync(),
+      onNothingSaved: () {
+        final first = _review.selectedPath;
+        if (_review.isRepo && first != null) {
+          _layout.open(EditorKind.diff, first, preview: true);
+        }
+      },
+    );
   }
 
   void _onDiskChange() {
@@ -266,10 +239,7 @@ class _AppShellState extends State<AppShell> implements CommandHost {
 
   void _onLayoutChange() {
     _tidyDrafts();
-    if (_editorsReady && !_restoring && _folder != null) {
-      _saveTimer?.cancel();
-      _saveTimer = Timer(const Duration(milliseconds: 500), _saveEditors);
-    }
+    _editors.scheduleSave();
     final a = _layout.activeEditor;
     if (a != null &&
         a.kind == EditorKind.diff &&
@@ -286,7 +256,7 @@ class _AppShellState extends State<AppShell> implements CommandHost {
         for (final e in g.editors)
           if (e.kind == EditorKind.file && _drafts.isDraft(e.path)) e.path,
     };
-    if (!_restoring) {
+    if (!_editors.restoring) {
       for (final path in _openDrafts.difference(open)) {
         if (!_drafts.isBlank(path)) continue;
         _drafts.delete(path);
@@ -294,22 +264,6 @@ class _AppShellState extends State<AppShell> implements CommandHost {
       }
     }
     _openDrafts = open;
-  }
-
-  void _saveEditors() {
-    _saveTimer?.cancel();
-    _saveTimer = null;
-    final folder = _folder;
-    if (folder == null || !_editorsReady) return;
-    unawaited(_services.stateStore.saveEditors(folder, _layout.toJson()));
-  }
-
-  void _onTimerChange() {
-    final t = _services.timer;
-    if (t.phase != _lastPhase) {
-      _lastPhase = t.phase;
-      if (_restOverlayDismissed) setState(() => _restOverlayDismissed = false);
-    }
   }
 
   // ---- Opening editors ----
@@ -464,57 +418,14 @@ class _AppShellState extends State<AppShell> implements CommandHost {
     final view = _activeGroupView;
     if (view == null) return;
     if (!view.canGoToLine) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(_snackBar('Go to line works in file editors'));
+      showAppMessage(context, 'Go to line works in file editors');
       return;
     }
     unawaited(
-      _askLine().then((line) {
+      showGoToLineDialog(context).then((line) {
         if (line != null && mounted) view.goToLine(line);
       }),
     );
-  }
-
-  Future<int?> _askLine() {
-    final controller = TextEditingController();
-    return showDialog<int>(
-      context: context,
-      barrierColor: Colors.black26,
-      builder: (context) => Align(
-        alignment: Alignment.topCenter,
-        child: Padding(
-          padding: const EdgeInsets.only(top: 80),
-          child: Material(
-            color: MaColors.surface,
-            borderRadius: BorderRadius.circular(16),
-            child: SizedBox(
-              width: 320,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-                child: TextField(
-                  key: const Key('go-to-line-field'),
-                  controller: controller,
-                  autofocus: true,
-                  keyboardType: TextInputType.number,
-                  style: TextStyle(fontSize: 14, color: MaColors.text),
-                  decoration: InputDecoration(
-                    hintText: 'go to line',
-                    hintStyle: TextStyle(
-                      fontSize: 14,
-                      color: MaColors.textMuted,
-                    ),
-                    border: InputBorder.none,
-                  ),
-                  onSubmitted: (v) =>
-                      Navigator.of(context).pop(int.tryParse(v.trim())),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    ).whenComplete(controller.dispose);
   }
 
   // ---- CommandHost: editing files ----
@@ -535,11 +446,10 @@ class _AppShellState extends State<AppShell> implements CommandHost {
     try {
       path = _drafts.create();
     } on FileSystemException catch (e) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          _snackBar('Couldn\'t create: ${e.osError?.message ?? e.message}'),
-        );
+      showAppMessage(
+        context,
+        'Couldn\'t create: ${e.osError?.message ?? e.message}',
+      );
       return;
     }
     _buffers.open(path, '').enterInsert();
@@ -549,9 +459,7 @@ class _AppShellState extends State<AppShell> implements CommandHost {
   Future<void> _saveDraft(String path, {bool close = false}) async {
     final root = _workspace.rootPath;
     if (root == null) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(_snackBar('Open a folder to save this in'));
+      showAppMessage(context, 'Open a folder to save this in');
       return;
     }
     final draft = _buffers.of(path);
@@ -661,7 +569,7 @@ class _AppShellState extends State<AppShell> implements CommandHost {
     final messenger = ScaffoldMessenger.of(context);
     final unsent = _comments.unsent;
     if (unsent.isEmpty) {
-      messenger.showSnackBar(_snackBar('No unsent notes'));
+      messenger.showSnackBar(appSnackBar('No unsent notes'));
       return;
     }
     final n = unsent.length;
@@ -671,7 +579,7 @@ class _AppShellState extends State<AppShell> implements CommandHost {
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(
-        _snackBar(
+        appSnackBar(
           'Copied $n ${n == 1 ? 'note' : 'notes'}. Paste ${n == 1 ? 'it' : 'them'} into Claude Code.',
         ),
       );
@@ -705,21 +613,15 @@ class _AppShellState extends State<AppShell> implements CommandHost {
   Future<void> runTests() async {
     final root = _workspace.rootPath;
     if (root == null) return;
-    setState(() => _testPanelOpen = true);
-    final command = _testCommandOverride ?? await detectTestCommand(root);
-    if (!mounted || _workspace.rootPath != root) return;
-    setState(() => _detectedTestCommand = command);
-    if (command != null) await _tests.run(root, command);
+    await _tests.run(root);
   }
 
   Future<void> _editTestCommand() async {
-    final result = await showTestCommandDialog(
-      context,
-      _testCommandOverride ?? _detectedTestCommand,
-    );
+    final result = await showTestCommandDialog(context, _tests.command);
     if (result == null || !mounted) return;
-    setState(() => _testCommandOverride = result.isEmpty ? null : result);
-    _session?.setTestCommand(_testCommandOverride);
+    final command = result.isEmpty ? null : result;
+    _tests.setOverride(command);
+    _session?.setTestCommand(command);
   }
 
   Future<void> _editTemplates() async {
@@ -732,108 +634,7 @@ class _AppShellState extends State<AppShell> implements CommandHost {
     unawaited(_services.stateStore.saveCommentTemplates(result));
   }
 
-  SnackBar _snackBar(String text) {
-    return SnackBar(
-      content: Text(
-        text,
-        style: TextStyle(fontSize: 13, color: MaColors.surface),
-      ),
-      behavior: SnackBarBehavior.floating,
-      backgroundColor: MaColors.text,
-      width: 460,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      duration: const Duration(seconds: 4),
-    );
-  }
-
-  // ---- Keys ----
-
-  static bool _isModifier(LogicalKeyboardKey k) =>
-      k == LogicalKeyboardKey.metaLeft ||
-      k == LogicalKeyboardKey.metaRight ||
-      k == LogicalKeyboardKey.shiftLeft ||
-      k == LogicalKeyboardKey.shiftRight ||
-      k == LogicalKeyboardKey.controlLeft ||
-      k == LogicalKeyboardKey.controlRight ||
-      k == LogicalKeyboardKey.altLeft ||
-      k == LogicalKeyboardKey.altRight ||
-      k == LogicalKeyboardKey.capsLock;
-
-  void _startChord() {
-    _chordPending = true;
-    _hint.value = '⌘K …';
-    _chordTimer?.cancel();
-    _chordTimer = Timer(_chordTimeout, _endChord);
-  }
-
-  void _endChord() {
-    _chordTimer?.cancel();
-    _chordTimer = null;
-    _chordPending = false;
-    _hint.value = null;
-  }
-
-  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
-    if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
-      return KeyEventResult.ignored;
-    }
-    final keyboard = HardwareKeyboard.instance;
-    final key = event.logicalKey;
-    if (_chordPending) {
-      if (_isModifier(key)) return KeyEventResult.ignored;
-      _endChord();
-      if (key == LogicalKeyboardKey.escape) return KeyEventResult.handled;
-      for (final c in _commands) {
-        for (final a in c.chords) {
-          if (a.accepts(event, keyboard)) {
-            c.run(this);
-            return KeyEventResult.handled;
-          }
-        }
-      }
-      return KeyEventResult.handled;
-    }
-    if (chordPrefix.accepts(event, keyboard)) {
-      _startChord();
-      return KeyEventResult.handled;
-    }
-    if (textFieldFocused()) return KeyEventResult.ignored;
-    if (_zen && key == LogicalKeyboardKey.escape && event is KeyDownEvent) {
-      final now = DateTime.now();
-      if (now.difference(_zenEscAt) < _zenEscWindow) {
-        _zenEscAt = DateTime.fromMillisecondsSinceEpoch(0);
-        toggleZen();
-      } else {
-        _zenEscAt = now;
-      }
-      return KeyEventResult.handled;
-    }
-    for (final c in _commands) {
-      for (final a in c.keyActivators) {
-        if (a.accepts(event, keyboard)) {
-          return c.run(this) ? KeyEventResult.handled : KeyEventResult.ignored;
-        }
-      }
-    }
-    final char = event.character;
-    if (char != null &&
-        event is KeyDownEvent &&
-        !keyboard.isMetaPressed &&
-        !keyboard.isControlPressed &&
-        !keyboard.isAltPressed) {
-      for (final c in _commands) {
-        if (c.characters.contains(char)) {
-          return c.run(this) ? KeyEventResult.handled : KeyEventResult.ignored;
-        }
-      }
-    }
-    return KeyEventResult.ignored;
-  }
-
   // ---- Build ----
-
-  GlobalKey<EditorGroupViewState> _keyFor(String id) =>
-      _groupKeys.putIfAbsent(id, () => GlobalKey<EditorGroupViewState>());
 
   EditorEnv _env() => EditorEnv(
     services: _services,
@@ -850,32 +651,6 @@ class _AppShellState extends State<AppShell> implements CommandHost {
     saveDraft: _saveDraft,
     deleteDraft: _drafts.delete,
   );
-
-  Widget _buildNode(GroupNode node, EditorEnv env, int groupCount) {
-    if (node is EditorGroup) {
-      return EditorGroupView(
-        key: _keyFor(node.id),
-        group: node,
-        layout: _layout,
-        env: env,
-        focused: node.id == _layout.activeGroupId,
-        showTabBar: !_zen,
-        showFocus: groupCount > 1,
-        onActivated: () => _layout.focusGroup(node.id),
-        padding: _zen
-            ? const EdgeInsets.symmetric(horizontal: 56)
-            : EdgeInsets.zero,
-      );
-    }
-    final split = node as GroupSplit;
-    return SplitView(
-      axis: split.axis,
-      ratio: split.ratio,
-      first: _buildNode(split.first, env, groupCount),
-      second: _buildNode(split.second, env, groupCount),
-      onRatioChanged: (r) => _layout.setRatio(split, r),
-    );
-  }
 
   String? _activeFilePath() {
     final a = _layout.activeEditor;
@@ -910,28 +685,20 @@ class _AppShellState extends State<AppShell> implements CommandHost {
   }
 
   Widget _buildEditorArea() {
-    final env = _env();
-    final live = {for (final g in _layout.groups) g.id};
-    _groupKeys.removeWhere((id, _) => !live.contains(id));
-    return Container(
-      decoration: BoxDecoration(
-        color: MaColors.surface,
-        borderRadius: BorderRadius.circular(14),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        children: [
-          Expanded(child: _buildNode(_layout.root, env, live.length)),
-          if (_testPanelOpen && !_zen)
-            TestPanel(
-              runner: _tests,
-              command: _testCommandOverride ?? _detectedTestCommand,
+    return EditorArea(
+      layout: _layout,
+      env: _env(),
+      groupKeys: _groupKeys,
+      zen: _zen,
+      bottomPanel: _tests.panelOpen && !_zen
+          ? TestPanel(
+              runner: _tests.runner,
+              command: _tests.command,
               onRun: runTests,
               onEditCommand: _editTestCommand,
-              onClose: () => setState(() => _testPanelOpen = false),
-            ),
-        ],
-      ),
+              onClose: _tests.closePanel,
+            )
+          : null,
     );
   }
 
@@ -944,7 +711,7 @@ class _AppShellState extends State<AppShell> implements CommandHost {
         child: Focus(
           focusNode: _rootFocus,
           autofocus: true,
-          onKeyEvent: _onKey,
+          onKeyEvent: _keys.onKey,
           child: Listener(
             behavior: HitTestBehavior.translucent,
             onPointerDown: (_) {
@@ -958,6 +725,7 @@ class _AppShellState extends State<AppShell> implements CommandHost {
                   _review,
                   _comments,
                   _workspace,
+                  _tests,
                 ]),
                 builder: (context, _) => _buildBody(),
               ),
@@ -978,9 +746,8 @@ class _AppShellState extends State<AppShell> implements CommandHost {
             branch: _review.isRepo ? _review.branch : null,
             mode: _mode,
             unsentNotes: _comments.unsent.length,
-            tests: _tests,
-            onToggleTestPanel: () =>
-                setState(() => _testPanelOpen = !_testPanelOpen),
+            tests: _tests.runner,
+            onToggleTestPanel: _tests.togglePanel,
             onSummary: showSummary,
             onCopyNotes: copyNotes,
             onMode: (m) => setState(() {
@@ -1032,23 +799,8 @@ class _AppShellState extends State<AppShell> implements CommandHost {
                   },
                 ),
               ),
-              if (_zen) _ZenHint(key: ValueKey(_zenEpoch)),
-              ListenableBuilder(
-                listenable: _services.timer,
-                builder: (context, _) {
-                  final t = _services.timer;
-                  final show =
-                      t.isRunning &&
-                      t.phase != FocusPhase.focus &&
-                      !_restOverlayDismissed;
-                  if (!show) return const SizedBox.shrink();
-                  return RestOverlay(
-                    timer: t,
-                    onDismiss: () =>
-                        setState(() => _restOverlayDismissed = true),
-                  );
-                },
-              ),
+              if (_zen) ZenHint(key: ValueKey(_zenEpoch)),
+              RestOverlayLayer(timer: _services.timer),
             ],
           ),
         ),
@@ -1060,36 +812,6 @@ class _AppShellState extends State<AppShell> implements CommandHost {
             hint: _hint,
           ),
       ],
-    );
-  }
-}
-
-/// A faint line shown when zen mode starts; it fades away on its own.
-class _ZenHint extends StatelessWidget {
-  const _ZenHint({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Positioned(
-      left: 0,
-      right: 0,
-      bottom: 6,
-      child: IgnorePointer(
-        child: TweenAnimationBuilder<double>(
-          tween: Tween(begin: 1, end: 0),
-          duration: const Duration(milliseconds: 3200),
-          curve: const Interval(0.55, 1, curve: Curves.easeOut),
-          builder: (context, v, _) => Opacity(
-            opacity: v,
-            child: Center(
-              child: Text(
-                'zen  ·  ⌘K Z or esc esc to leave',
-                style: TextStyle(fontSize: 11, color: MaColors.textMuted),
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }
