@@ -169,6 +169,36 @@ class _AppShellState extends State<AppShell> implements CommandHost {
     if (path != null) await _loadFolder(path);
   }
 
+  /// Takes the folder out of the window. Memos stay open; the next launch
+  /// starts with no folder.
+  @override
+  void closeFolder() {
+    if (_folder == null) return;
+    if (_buffers.dirtyBuffers.any((b) => !_drafts.isDraft(b.path))) {
+      showAppMessage(context, 'Save your changes before closing the folder');
+      return;
+    }
+    _loadToken++;
+    _watcher.stop();
+    _tests.reset();
+    _editors.end(
+      keep: (kind, path) => kind == EditorKind.file && _drafts.isDraft(path),
+    );
+    _buffers.releaseWhere((path) => !_drafts.isDraft(path));
+    _review.close();
+    _aiNotes.clear();
+    _workspace.close();
+    final session = _session;
+    _session = null;
+    if (session != null) _services.sessions.release(session);
+    unawaited(_services.stateStore.clearLastFolder());
+    setState(() {
+      _folder = null;
+      _loading = false;
+      _mode = SidebarMode.files;
+    });
+  }
+
   Future<void> _loadFolder(String path) async {
     final token = ++_loadToken;
     _tests.reset();
@@ -756,6 +786,7 @@ class _AppShellState extends State<AppShell> implements CommandHost {
             }),
             onMemo: newMemo,
             onOpenFolder: openFolder,
+            onCloseFolder: closeFolder,
           ),
           Container(
             height: 3,

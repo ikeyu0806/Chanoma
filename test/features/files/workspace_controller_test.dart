@@ -28,6 +28,16 @@ void main() {
         ['sub', 'bin.dat', 'hello.txt']);
   });
 
+  test('close leaves no folder', () async {
+    await c.openFolder(dir.path);
+    await c.selectFile(p.join(dir.path, 'hello.txt'));
+    c.close();
+    expect(c.rootPath, isNull);
+    expect(c.selectedPath, isNull);
+    expect(c.visibleRows(), isEmpty);
+    expect(await c.allFiles(), isEmpty);
+  });
+
   test('toggleDirectory expands and collapses', () async {
     await c.openFolder(dir.path);
     final sub = p.join(dir.path, 'sub');

@@ -53,11 +53,22 @@ class AppStateStore {
     return {};
   }
 
-  Future<void> _updateSettings(String key, Object value) async {
-    final settings = await _readSettings();
-    settings[key] = value;
-    await _writeAtomic(_settingsFile, jsonEncode(settings));
+  Future<void> _settingsQueue = Future.value();
+
+  /// Changes the settings one change at a time, so that two changes made
+  /// together don't undo each other.
+  Future<void> _changeSettings(void Function(Map<String, dynamic>) change) {
+    final next = _settingsQueue.then((_) async {
+      final settings = await _readSettings();
+      change(settings);
+      await _writeAtomic(_settingsFile, jsonEncode(settings));
+    });
+    _settingsQueue = next.catchError((_) {});
+    return next;
   }
+
+  Future<void> _updateSettings(String key, Object value) =>
+      _changeSettings((settings) => settings[key] = value);
 
   Future<String?> loadLastFolder() async {
     final json = await _readSettings();
@@ -67,6 +78,10 @@ class AppStateStore {
 
   Future<void> saveLastFolder(String path) =>
       _updateSettings('lastFolder', path);
+
+  /// Starts the next launch with no folder.
+  Future<void> clearLastFolder() =>
+      _changeSettings((settings) => settings.remove('lastFolder'));
 
   /// The open editors and groups saved for [folder], or null.
   Future<Map<String, dynamic>?> loadEditors(String folder) async {

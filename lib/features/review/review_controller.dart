@@ -157,6 +157,36 @@ class ReviewController extends ChangeNotifier {
       _marks = next;
       _attach(next);
     }
+    _clear(range);
+    final gen = _generation;
+    final root = await _git.repoRoot(folder);
+    if (gen != _generation) return;
+    _repoRoot = root;
+    _isRepo = root != null;
+    if (root != null) {
+      final candidates = await _git.defaultBranchCandidates(root);
+      if (gen != _generation) return;
+      _branchCandidates = candidates;
+      final branch = await _git.currentBranch(root);
+      if (gen != _generation) return;
+      _branch = branch;
+    }
+    notifyListeners();
+    if (_isRepo) await refresh();
+  }
+
+  /// Shows no folder: no repository, no changes, marks shared with no one.
+  void close() {
+    if (_marks.users > 1) {
+      _detach(_marks);
+      _marks = ReviewedMarks();
+      _attach(_marks);
+    }
+    _clear(const ReviewRange.uncommitted());
+    notifyListeners();
+  }
+
+  void _clear(ReviewRange range) {
     _generation++;
     _range = range;
     _commits = const [];
@@ -175,21 +205,6 @@ class ReviewController extends ChangeNotifier {
     _diffHashes.clear();
     _risks.clear();
     _base = null;
-    final gen = _generation;
-    final root = await _git.repoRoot(folder);
-    if (gen != _generation) return;
-    _repoRoot = root;
-    _isRepo = root != null;
-    if (root != null) {
-      final candidates = await _git.defaultBranchCandidates(root);
-      if (gen != _generation) return;
-      _branchCandidates = candidates;
-      final branch = await _git.currentBranch(root);
-      if (gen != _generation) return;
-      _branch = branch;
-    }
-    notifyListeners();
-    if (_isRepo) await refresh();
   }
 
   Future<void> setRange(ReviewRange r) async {

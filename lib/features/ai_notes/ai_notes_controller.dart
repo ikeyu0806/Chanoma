@@ -57,6 +57,17 @@ class AiNotesController extends ChangeNotifier {
     }
   }
 
+  /// Forgets the folder and its notes.
+  void clear() {
+    _timer?.cancel();
+    _generation++;
+    _root = null;
+    _notes = const {};
+    _loading = false;
+    _rerun = false;
+    notifyListeners();
+  }
+
   void scheduleReload() {
     final root = _root;
     if (root == null) return;

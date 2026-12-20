@@ -12,7 +12,7 @@ import '../../shared/widgets/zen/enso.dart';
 enum SidebarMode { changes, files }
 
 /// The one header of the window: ensō, folder, branch, review actions, theme
-/// and open folder.
+/// and open / close folder.
 class WindowHeader extends StatelessWidget {
   const WindowHeader({
     super.key,
@@ -27,6 +27,7 @@ class WindowHeader extends StatelessWidget {
     required this.onMode,
     required this.onMemo,
     required this.onOpenFolder,
+    required this.onCloseFolder,
   });
 
   final String? root;
@@ -40,6 +41,7 @@ class WindowHeader extends StatelessWidget {
   final ValueChanged<SidebarMode> onMode;
   final VoidCallback onMemo;
   final VoidCallback onOpenFolder;
+  final VoidCallback onCloseFolder;
 
   static String shortPath(String path) {
     final home = Platform.environment['HOME'];
@@ -83,6 +85,16 @@ class WindowHeader extends StatelessWidget {
                       : TextStyle(fontSize: 12, color: MaColors.textMuted),
                 ),
               ),
+              if (root != null)
+                IconButton(
+                  key: const Key('close-folder-button'),
+                  iconSize: 14,
+                  visualDensity: VisualDensity.compact,
+                  color: MaColors.textMuted,
+                  icon: const Icon(Icons.close),
+                  tooltip: 'Close folder (⌘K F)',
+                  onPressed: onCloseFolder,
+                ),
               if (showBranch && root != null && branch != null) ...[
                 const SizedBox(width: 10),
                 Flexible(

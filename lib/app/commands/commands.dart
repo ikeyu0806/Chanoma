@@ -31,6 +31,7 @@ abstract interface class CommandHost {
   void newWindow();
   void closeWindow();
   void openFolder();
+  void closeFolder();
   void cycleTheme();
   void showStats();
 
@@ -382,6 +383,12 @@ List<AppCommand> buildCommands() {
       'open folder',
       (h) => h.openFolder(),
       keys: [_k(LogicalKeyboardKey.keyO, meta: true)],
+    ),
+    _c(
+      'folder.close',
+      'close folder',
+      (h) => h.closeFolder(),
+      chords: [_k(LogicalKeyboardKey.keyF)],
     ),
     // Find.
     _c(

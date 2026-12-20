@@ -67,6 +67,20 @@ void main() {
     expect(c.totalCount, 1);
   });
 
+  test('close forgets the repository', () async {
+    final shared = ReviewedMarks({'a.txt': 'x'});
+    final other = ReviewController(marks: shared);
+    await c.open(dir.path, marks: shared);
+    expect(c.changes, isNotEmpty);
+    c.close();
+    expect(c.isRepo, isFalse);
+    expect(c.repoRoot, isNull);
+    expect(c.changes, isEmpty);
+    expect(c.selectedPath, isNull);
+    expect(shared.users, 1, reason: 'the marks stay with the other pane');
+    other.dispose();
+  });
+
   test('restores reviewed state and navigates', () async {
     await c.open(dir.path);
     c.toggleReviewed('a.txt');

@@ -343,6 +343,13 @@ class EditBuffers extends ChangeNotifier {
     b.dispose();
   }
 
+  /// Drops the buffers without unsaved changes whose path passes [test].
+  void releaseWhere(bool Function(String path) test) {
+    for (final path in _buffers.keys.where(test).toList()) {
+      release(path);
+    }
+  }
+
   /// Drops [path]'s buffer, unsaved changes and all.
   void discard(String path) {
     final b = _buffers.remove(path);

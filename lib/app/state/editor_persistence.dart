@@ -32,6 +32,18 @@ class EditorPersistence {
     _folder = folder;
   }
 
+  /// Leaves the folder after saving its editors, keeping open only those
+  /// for which [keep] is true. Nothing is saved until the next [begin].
+  void end({required bool Function(EditorKind kind, String path) keep}) {
+    _flush();
+    _ready = false;
+    _folder = null;
+    _restoring = true;
+    _layout.prune((t) => keep(t.kind, t.path));
+    _layout.forgetClosedWhere((c) => !keep(c.kind, c.path));
+    _restoring = false;
+  }
+
   /// Reopens the editors saved for the folder, dropping those for which
   /// [stillExists] is false. [onNothingSaved] runs when there were none.
   Future<void> restore({

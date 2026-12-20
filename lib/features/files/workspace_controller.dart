@@ -42,6 +42,20 @@ class WorkspaceController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Leaves the folder: nothing is open afterwards.
+  void close() {
+    _requestId++;
+    _rootPath = null;
+    _allFiles = null;
+    _children.clear();
+    _expanded.clear();
+    _selectedPath = null;
+    _fileContent = null;
+    _fileError = null;
+    _isLoadingFile = false;
+    notifyListeners();
+  }
+
   /// Every file under the root (repo-relative), loaded lazily and cached.
   Future<List<String>> allFiles() async {
     final cached = _allFiles;

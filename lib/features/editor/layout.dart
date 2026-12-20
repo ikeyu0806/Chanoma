@@ -431,6 +431,10 @@ class EditorLayout extends ChangeNotifier {
     (c) => c.kind == EditorKind.file && c.path == path,
   );
 
+  /// Closed editors for which [test] is true can't be reopened.
+  void forgetClosedWhere(bool Function(ClosedEditor c) test) =>
+      _closed.removeWhere(test);
+
   // ---- Closing ----
 
   void _remember(EditorGroup g, EditorTab t, int index) {

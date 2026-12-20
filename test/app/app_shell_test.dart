@@ -590,6 +590,55 @@ void main() {
     expect(tabs(), findsNWidgets(2));
   });
 
+  testWidgets('closing the folder empties the window but keeps memos', (
+    tester,
+  ) async {
+    await openRepo(tester);
+    await press(tester, LogicalKeyboardKey.keyN, meta: true);
+    await tester.pump();
+    tester.testTextInput.enterText('keep me');
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    final settings = File(p.join(tmp.path, 'state', 'settings.json'));
+    await waitFor(
+      tester,
+      () => contentOf(settings)?.contains('lastFolder') ?? false,
+      reason: 'the folder to be remembered',
+    );
+
+    await tester.tap(find.byKey(const Key('close-folder-button')));
+    await tester.pump();
+    expect(find.text('chanoma'), findsOneWidget);
+    expect(find.byType(ChangesListView), findsNothing);
+    expect(find.byType(FileTreeView), findsNothing);
+    expect(find.byKey(const Key('close-folder-button')), findsNothing);
+    expect(tabs(), findsOneWidget);
+    expect(
+      find.descendant(of: tabs(), matching: find.text('memo-1')),
+      findsOneWidget,
+    );
+    await waitFor(
+      tester,
+      () => !(contentOf(settings)?.contains('lastFolder') ?? true),
+      reason: 'the folder to be forgotten',
+    );
+
+    // The next launch starts with no folder.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+    await pumpApp(tester);
+    await settle(tester, ms: 500);
+    expect(find.text('open a folder to begin'), findsOneWidget);
+  });
+
+  testWidgets('Cmd+K F closes the folder', (tester) async {
+    await openRepo(tester);
+    await press(tester, LogicalKeyboardKey.keyK, meta: true);
+    await press(tester, LogicalKeyboardKey.keyF);
+    expect(tabs(), findsNothing);
+    expect(find.text('open a folder to begin'), findsOneWidget);
+  });
+
   testWidgets('text size keys still work', (tester) async {
     await pumpApp(tester);
     expect(find.text('100%'), findsOneWidget);
@@ -637,6 +686,7 @@ void main() {
     expect(byId['view.changes']!.shortcut, '⌃⇧G');
     expect(byId['palette.open']!.shortcut, '⇧⌘P');
     expect(byId['view.zen']!.shortcut, '⌘K Z');
+    expect(byId['folder.close']!.shortcut, '⌘K F');
   });
 
   test('filterCommands ranks by fuzzy match', () {

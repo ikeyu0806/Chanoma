@@ -25,6 +25,27 @@ void main() {
     expect(await store.loadLastFolder(), '/tmp/x');
   });
 
+  test('clearing the last folder keeps the other settings', () async {
+    await store.clearLastFolder();
+    await store.saveLastFolder('/tmp/x');
+    await store.saveSideBySide(true);
+    await store.clearLastFolder();
+    expect(await store.loadLastFolder(), isNull);
+    expect(await store.loadSideBySide(), isTrue);
+  });
+
+  test('settings changed together all stay', () async {
+    await store.saveLastFolder('/tmp/x');
+    await Future.wait([
+      store.saveSideBySide(true),
+      store.saveThemeMode(MaThemeMode.night),
+      store.clearLastFolder(),
+    ]);
+    expect(await store.loadSideBySide(), isTrue);
+    expect(await store.loadThemeMode(), MaThemeMode.night);
+    expect(await store.loadLastFolder(), isNull);
+  });
+
   test('showAiNotes defaults to true and round-trips', () async {
     expect(await store.loadShowAiNotes(), isTrue);
     await store.saveLastFolder('/tmp/x');
