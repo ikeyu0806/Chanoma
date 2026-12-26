@@ -65,9 +65,11 @@ fi
 rm -f "$bin_dir/chanoma"
 cat > "$bin_dir/chanoma" <<EOF
 #!/bin/zsh
-# Open a folder in Chanoma: \`chanoma\` (current folder) or \`chanoma <dir>\`.
+# Open a folder or a file in Chanoma: \`chanoma\` (current folder),
+# \`chanoma <dir>\` or \`chanoma <file>\`.
 target="\${1:-.}"
-if [[ ! -d "\$target" ]]; then echo "chanoma: not a directory: \$target" >&2; exit 1; fi
+if [[ ! -e "\$target" ]]; then echo "chanoma: no such file or folder: \$target" >&2; exit 1; fi
+if [[ ! -d "\$target" ]]; then exec open -a "$app" "\${target:A}"; fi
 exec open -n -a "$app" --args "\$(cd "\$target" && pwd -P)"
 EOF
 chmod +x "$bin_dir/chanoma"

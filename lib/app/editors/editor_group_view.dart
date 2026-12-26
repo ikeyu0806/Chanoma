@@ -230,7 +230,8 @@ class EditorGroupViewState extends State<EditorGroupView> {
       if (env.workspace.rootPath == null) {
         return EmptyState(
           title: 'open a folder to begin',
-          message: '⌘O also opens a folder. ⌘N writes a memo.',
+          message:
+              '⌘O also opens a folder, ⌘⇧O a file. ⌘N writes a memo.',
           actionLabel: 'open folder',
           onAction: env.openFolder,
         );

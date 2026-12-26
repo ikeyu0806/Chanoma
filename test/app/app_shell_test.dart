@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:ui' show AppExitResponse;
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -637,6 +638,75 @@ void main() {
     await press(tester, LogicalKeyboardKey.keyF);
     expect(tabs(), findsNothing);
     expect(find.text('open a folder to begin'), findsOneWidget);
+  });
+
+  /// What the macOS runner sends for "Open With" and drops.
+  Future<void> openFromFinder(WidgetTester tester, List<String> paths) async {
+    await tester.runAsync(
+      () => tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+        'dev.ikeyu.ma/open',
+        const StandardMethodCodec().encodeMethodCall(MethodCall('open', paths)),
+        (_) {},
+      ),
+    );
+    await tester.pump();
+  }
+
+  testWidgets('a file from Finder opens without a folder', (tester) async {
+    final file = File(p.join(tmp.path, 'loose.txt'))
+      ..writeAsStringSync('hello loose\n');
+    await pumpApp(tester);
+    await openFromFinder(tester, [file.path]);
+    await waitFor(
+      tester,
+      () => shown(find.textContaining('hello loose', findRichText: true)),
+    );
+    expect(tabs(), findsOneWidget);
+  });
+
+  testWidgets('files the app was launched with open beside the last folder', (
+    tester,
+  ) async {
+    final file = File(p.join(tmp.path, 'loose.txt'))
+      ..writeAsStringSync('hello loose\n');
+    await tester.runAsync(() => store().saveLastFolder(repo.path));
+    const channel = MethodChannel('dev.ikeyu.ma/open');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (_) async => [file.path]);
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    await pumpApp(tester);
+    await waitFor(
+      tester,
+      () => shown(find.textContaining('hello loose', findRichText: true)),
+    );
+    expect(tabs(), findsNWidgets(2)); // the folder's first change is kept
+  });
+
+  testWidgets('quitting asks about unsaved changes', (tester) async {
+    await openRepo(tester);
+    await openFileTab(tester, 'b.txt');
+    expect(await tester.binding.handleRequestAppExit(), AppExitResponse.exit);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyI, character: 'i');
+    await tester.pump();
+    await tester.pump();
+    await tester.enterText(find.byKey(const Key('code-edit-field')), 'new\n');
+    await tester.pump();
+
+    var answer = tester.binding.handleRequestAppExit();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('cancel'));
+    await tester.pumpAndSettle();
+    expect(await answer, AppExitResponse.cancel);
+
+    AppExitResponse? response;
+    answer = tester.binding.handleRequestAppExit()
+      ..then((r) => response = r);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('save'));
+    await waitFor(tester, () => response != null);
+    expect(response, AppExitResponse.exit);
+    expect(File(p.join(repo.path, 'b.txt')).readAsStringSync(), 'new\n');
   });
 
   testWidgets('text size keys still work', (tester) async {

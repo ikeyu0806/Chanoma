@@ -168,6 +168,10 @@ class EditBuffer extends ChangeNotifier {
   String get text => controller.text;
   bool get dirty => _dirty;
 
+  /// Some bytes were not UTF-8 (such as Shift_JIS) and show as U+FFFD.
+  /// Writing the text back would destroy them, so it stays read only.
+  bool get notUtf8 => !isDraft && !_dirty && _saved.contains('\uFFFD');
+
   /// Status line text (e.g. "written", an error).
   String? get message => _message;
   bool get messageIsError => _messageIsError;
@@ -202,6 +206,10 @@ class EditBuffer extends ChangeNotifier {
 
   /// Enters insert mode with a vim insert key (`i` `a` `I` `A` `o` `O`).
   void enterInsert([String key = 'i']) {
+    if (notUtf8) {
+      report('not a UTF-8 file: read only', error: true);
+      return;
+    }
     final sel = controller.selection;
     final caret = sel.isValid ? sel.baseOffset : 0;
     final (text, offset) = applyInsertKey(controller.text, caret, key);
@@ -244,6 +252,10 @@ class EditBuffer extends ChangeNotifier {
 
   /// Writes the text to disk. Returns whether it worked.
   Future<bool> save() async {
+    if (notUtf8) {
+      report('not a UTF-8 file: read only', error: true);
+      return false;
+    }
     final text = controller.text;
     try {
       await File(path).writeAsString(text, flush: true);

@@ -17,8 +17,36 @@ class MainFlutterWindow: NSWindow {
     RegisterGeneratedPlugins(registry: flutterViewController)
 
     setUpMenuBar(flutterViewController)
+    OpenRequests.shared.attach(flutterViewController.engine.binaryMessenger)
+    registerForDraggedTypes([.fileURL])
 
     super.awakeFromNib()
+  }
+
+  /// Closing the window quits, so ask first: Dart may have unsaved changes.
+  @objc func windowShouldClose(_ sender: NSWindow) -> Bool {
+    NSApp.terminate(nil)
+    return false
+  }
+
+  // Files and folders dropped on the window.
+
+  @objc func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+    return droppedURLs(sender).isEmpty ? [] : .copy
+  }
+
+  @objc func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+    let urls = droppedURLs(sender)
+    if urls.isEmpty { return false }
+    NSApp.activate(ignoringOtherApps: true)
+    OpenRequests.shared.open(urls)
+    return true
+  }
+
+  private func droppedURLs(_ info: NSDraggingInfo) -> [URL] {
+    let found = info.draggingPasteboard.readObjects(
+      forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true])
+    return found as? [URL] ?? []
   }
 
   private func setUpMenuBar(_ flutterViewController: FlutterViewController) {

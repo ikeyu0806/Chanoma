@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/widgets.dart';
@@ -176,5 +177,18 @@ void main() {
       expect(newFileStartFolder('/r', null), '');
       expect(newFileStartFolder('/r', '/elsewhere/a.dart'), '');
     });
+  });
+
+  test('a file that is not UTF-8 is never edited or written', () async {
+    final dir = Directory.systemTemp.createTempSync('chanoma_sjis');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final bytes = [0x93, 0xfa, 0x96, 0x7b]; // Shift_JIS
+    final file = File('${dir.path}/a.csv')..writeAsBytesSync(bytes);
+    final b = EditBuffer(file.path, utf8.decode(bytes, allowMalformed: true));
+    addTearDown(b.dispose);
+    b.enterInsert();
+    expect(b.mode, EditMode.normal);
+    expect(await b.save(), isFalse);
+    expect(file.readAsBytesSync(), bytes);
   });
 }

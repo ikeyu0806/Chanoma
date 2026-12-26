@@ -1,7 +1,8 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui' show AppExitResponse;
 
-import 'package:file_selector/file_selector.dart';
+import 'package:file_selector/file_selector.dart' as file_selector;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
@@ -42,12 +43,14 @@ import 'editors/editor_area.dart';
 import 'editors/editor_group_view.dart';
 import 'editors/editor_views.dart';
 import 'platform/new_window.dart';
+import 'platform/open_requests.dart';
 import 'state/app_state_store.dart';
 import 'state/editor_persistence.dart';
 import 'state/repo_session.dart';
 import 'widgets/app_snack_bar.dart';
 import 'widgets/focus_status_bar.dart';
 import 'widgets/go_to_line_dialog.dart';
+import 'widgets/unsaved_changes_dialog.dart';
 import 'widgets/window_header.dart';
 import 'widgets/zen_hint.dart';
 
@@ -98,8 +101,13 @@ class _AppShellState extends State<AppShell> implements CommandHost {
     isZen: () => _zen,
   );
 
+  final OpenRequests _openRequests = OpenRequests();
+  late final AppLifecycleListener _lifecycle;
+  bool _askingToQuit = false;
+
   RepoSession? _session;
   String? _folder;
+  Future<void>? _folderLoad;
   bool _loading = false;
   int _loadToken = 0;
   SidebarMode _mode = SidebarMode.files;
@@ -125,13 +133,34 @@ class _AppShellState extends State<AppShell> implements CommandHost {
     if (initial != null) {
       unawaited(_loadFolder(initial));
     } else {
-      unawaited(_restoreLastFolder());
+      _folderLoad = _restoreLastFolder();
     }
+    _lifecycle = AppLifecycleListener(
+      // Files outside the folder are not watched: look again on return.
+      onResume: () => _diskTick.value++,
+      onExitRequested: _onExitRequested,
+    );
+    unawaited(
+      _openRequests.listen((paths) => unawaited(_openFromOutside(paths))),
+    );
+  }
+
+  Future<AppExitResponse> _onExitRequested() async {
+    if (_askingToQuit) return AppExitResponse.cancel;
+    _askingToQuit = true;
+    final quit = await confirmQuit(context, _buffers);
+    _askingToQuit = false;
+    if (!quit && mounted && _buffers.dirtyBuffers.any((b) => b.messageIsError)) {
+      showAppMessage(context, 'Couldn\'t save every file');
+    }
+    return quit ? AppExitResponse.exit : AppExitResponse.cancel;
   }
 
   @override
   void dispose() {
     _loadToken++;
+    _lifecycle.dispose();
+    _openRequests.dispose();
     _layout.removeListener(_onLayoutChange);
     _review.removeListener(_onReviewChange);
     _editors.dispose();
@@ -165,7 +194,9 @@ class _AppShellState extends State<AppShell> implements CommandHost {
 
   @override
   Future<void> openFolder() async {
-    final path = await getDirectoryPath(confirmButtonText: 'Open');
+    final path = await file_selector.getDirectoryPath(
+      confirmButtonText: 'Open',
+    );
     if (path != null) await _loadFolder(path);
   }
 
@@ -199,7 +230,43 @@ class _AppShellState extends State<AppShell> implements CommandHost {
     });
   }
 
-  Future<void> _loadFolder(String path) async {
+  /// Opens what Finder, a drop or the command line handed over. A folder
+  /// gets its own window when this one already shows another.
+  Future<void> _openFromOutside(List<String> paths) async {
+    // The folder brings its editors back first, or they'd replace these.
+    await _folderLoad;
+    final files = <String>[];
+    for (final path in paths) {
+      if (!FileSystemEntity.isDirectorySync(path)) {
+        files.add(path);
+      } else if (_folder == null && mounted) {
+        await _loadFolder(path);
+      } else if (path != _folder) {
+        unawaited(openNewWindow(path));
+      }
+    }
+    if (!mounted) return;
+    final root = _workspace.rootPath;
+    for (final path in files) {
+      _openFile(path, preview: false);
+      if (root != null && p.isWithin(root, path)) {
+        setState(() => _mode = SidebarMode.files);
+        unawaited(_workspace.expandTo(path));
+      }
+    }
+  }
+
+  @override
+  Future<void> openFiles() async {
+    final picked = await file_selector.openFiles(confirmButtonText: 'Open');
+    if (picked.isNotEmpty) {
+      await _openFromOutside([for (final f in picked) f.path]);
+    }
+  }
+
+  Future<void> _loadFolder(String path) => _folderLoad = _readFolder(path);
+
+  Future<void> _readFolder(String path) async {
     final token = ++_loadToken;
     _tests.reset();
     _editors.begin(path);
